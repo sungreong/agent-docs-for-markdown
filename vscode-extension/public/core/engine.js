@@ -92,6 +92,33 @@ export function slugify(value = '') {
   return base || 'section';
 }
 
+export function normalizeTocStyle(value = 'indented') {
+  const normalized = String(value || '').trim().toLowerCase();
+  return normalized === 'flat' ? 'flat' : 'indented';
+}
+
+// Allocate before rendering: replacing rendered ids can accidentally rename a
+// different heading when its original id matches an earlier generated suffix.
+export function assignPageHeadingIds(pageModels) {
+  const reserved = new Set(pageModels.flatMap((model) => model.sections.map((section) => section.id)));
+  const nextSuffix = new Map();
+  const used = new Set(pageModels.map((_, index) => `page-${index + 1}`));
+  for (const model of pageModels) {
+    for (const section of model.sections) {
+      const original = section.id;
+      let id = original;
+      if (used.has(id)) {
+        let suffix = nextSuffix.get(original) || 2;
+        do { id = `${original}-p${suffix++}`; } while (reserved.has(id) || used.has(id));
+        nextSuffix.set(original, suffix);
+      }
+      section.id = id;
+      used.add(id);
+    }
+  }
+  return pageModels;
+}
+
 export function parseFrontMatter(source = '') {
   const normalized = String(source).replace(/\r\n?/g, '\n');
   if (!normalized.startsWith('---\n')) {
@@ -145,6 +172,7 @@ function extractReferenceDefinitions(body = '') {
       output.push(line);
       continue;
     }
+    output.push(''); // Keep heading line numbers aligned with the original Markdown.
     const key = normalizeReferenceLabel(match[1]);
     if (!key) continue;
     references[key] = {
@@ -270,11 +298,13 @@ export function parseMarkdownDocument(source = '') {
   let current = root;
   let fenceToken = '';
   const idCounts = new Map();
-
   const nextId = (candidate) => {
-    const count = idCounts.get(candidate) || 0;
-    idCounts.set(candidate, count + 1);
-    return count === 0 ? candidate : `${candidate}-${count + 1}`;
+    let count = idCounts.get(candidate) || 0;
+    let id = candidate;
+    while (idCounts.has(id)) id = `${candidate}-${++count}`;
+    idCounts.set(candidate, count || 1);
+    idCounts.set(id, 1);
+    return id;
   };
 
   for (let index = 0; index < lines.length; index += 1) {
@@ -868,9 +898,14 @@ export function renderDocument(model, options = {}, registry) {
   const theme = options.theme || model.meta.theme || brandDesign?.theme || 'report';
   const mode = options.mode || model.meta.mode || 'web';
   const intent = options.intent || model.meta.intent || brandDesign?.intent || '';
+  const styleProfile = String(options.styleProfile || model.meta.styleProfile || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '-');
   const appearance = normalizeAppearanceOptions(options, model.meta);
   const showToc = options.toc ?? Boolean(model.meta.toc);
   const tocDepth = Number(options.tocDepth || model.meta.tocDepth || 3);
+  const tocStyle = normalizeTocStyle(options.tocStyle ?? model.meta.tocStyle);
 
   const context = {
     model,
@@ -882,7 +917,7 @@ export function renderDocument(model, options = {}, registry) {
     renderChildren: (section) => (section.children || []).map((child) => renderSection(child, { ...context, disablePageBreakTokens: true })).join(''),
     renderBody: (section) => renderBlocks(section.blocks || [], context),
     renderBlocks: (blocks) => renderBlocks(blocks || [], context),
-    renderToc: (maxDepth = tocDepth) => renderToc(model.sections, maxDepth),
+    renderToc: (maxDepth = tocDepth) => renderToc(model.sections, maxDepth, tocStyle),
   };
 
   const introBlocks = model.root.blocks?.length ? `<section class="document-intro">${context.renderBlocks(model.root.blocks)}</section>` : '';
@@ -906,6 +941,8 @@ export function renderDocument(model, options = {}, registry) {
       : composed;
 
   const intentClass = intent ? ` intent-${escapeHtml(intent)}` : '';
+  const profileClass = styleProfile ? ` profile-${escapeHtml(styleProfile)}` : '';
+  const profileData = styleProfile ? ` data-style-profile="${escapeHtml(styleProfile)}"` : '';
   const designClass = brandDesign?.className ? ` design-${escapeHtml(brandDesign.className)}` : '';
   const appearanceAttrs = buildAppearanceRootAttributes(appearance);
   const appearanceClass = appearanceAttrs.className ? ` ${escapeHtml(appearanceAttrs.className)}` : '';
@@ -913,7 +950,7 @@ export function renderDocument(model, options = {}, registry) {
   const designStyle = brandDesign ? buildBrandDesignStyle(brandDesign) : '';
   const styleAttr = designStyle ? ` style="${escapeHtml(designStyle)}"` : '';
   return `
-    <div class="studio-document theme-${escapeHtml(theme)} mode-${escapeHtml(mode)}${intentClass}${designClass}${appearanceClass}"${appearanceData}${styleAttr}>
+    <div class="studio-document theme-${escapeHtml(theme)} mode-${escapeHtml(mode)}${intentClass}${profileClass}${designClass}${appearanceClass}"${profileData}${appearanceData}${styleAttr}>
       <div class="${shellClass}">
         ${content}
       </div>
@@ -1225,11 +1262,11 @@ function renderBlock(block, context) {
   return '';
 }
 
-function renderToc(sections, maxDepth = 3) {
+export function renderToc(sections, maxDepth = 3, tocStyle = 'indented') {
   const eligible = sections.filter((section) => section.depth <= maxDepth);
   if (!eligible.length) return '';
   return `
-    <nav class="md-toc" aria-label="목차">
+    <nav class="md-toc toc-style-${normalizeTocStyle(tocStyle)}" aria-label="목차">
       <div class="toc-title">목차</div>
       <ol>
         ${eligible.map((section) => `<li class="toc-depth-${section.depth}"><a href="#${escapeHtml(section.id)}">${escapeHtml(section.title)}</a></li>`).join('')}

@@ -1,6 +1,5 @@
-import { parseMarkdownDocument, renderDocument, registerBuiltInTemplates, escapeHtml, splitSourceByPageBreak } from '/core/engine.js';
+import { parseMarkdownDocument, assignPageHeadingIds, renderDocument, renderToc, normalizeTocStyle, registerBuiltInTemplates, escapeHtml, splitSourceByPageBreak } from '/core/engine.js';
 import { TemplateRegistry } from '/core/registry.js';
-import { buildStandaloneHtmlDocument } from '/core/export-standalone.js';
 import { SNIPPETS } from '/core/snippets.js';
 import { analyzeMarkdownQuality } from '/core/quality.js';
 import { BRAND_DESIGN_LIST, buildBrandDesignStyle, getBrandDesign, normalizeBrandDesignSlug } from '/core/brand-designs.js';
@@ -14,7 +13,7 @@ import {
   buildAppearanceRootAttributes,
   normalizeAppearanceOptions,
 } from '/core/appearance.js';
-import { buildSourceGraphIndex, searchSourceGraph } from '/core/source-graph.js';
+let graph = null;
 
 const STORAGE_KEY_MD = 'markdown-agent-docs:markdown';
 const STORAGE_KEY_THEME = 'markdown-agent-docs:theme';
@@ -31,6 +30,7 @@ const registry = new TemplateRegistry();
 registerBuiltInTemplates(registry);
 
 const dom = {
+  storageWarning: document.getElementById('storageWarning'),
   statusText: document.getElementById('statusText'),
   editorModePill: document.getElementById('editorModePill'),
   themeSelect: document.getElementById('themeSelect'),
@@ -46,14 +46,9 @@ const dom = {
   openMdInput: document.getElementById('openMdInput'),
   saveMdBtn: document.getElementById('saveMdBtn'),
   saveHtmlBtn: document.getElementById('saveHtmlBtn'),
+  exportTargetSelect: document.getElementById('exportTargetSelect'),
   sourceGraphBtn: document.getElementById('sourceGraphBtn'),
   sourceGraphOverlay: document.getElementById('sourceGraphOverlay'),
-  sourceGraphCloseBtn: document.getElementById('sourceGraphCloseBtn'),
-  sourceGraphRefreshBtn: document.getElementById('sourceGraphRefreshBtn'),
-  sourceGraphSearch: document.getElementById('sourceGraphSearch'),
-  sourceGraphMeta: document.getElementById('sourceGraphMeta'),
-  sourceGraphSvg: document.getElementById('sourceGraphSvg'),
-  sourceGraphDetails: document.getElementById('sourceGraphDetails'),
   snippetGrid: document.getElementById('snippetGrid'),
   patternGuide: document.getElementById('patternGuide'),
   outlineList: document.getElementById('outlineList'),
@@ -78,23 +73,23 @@ const state = {
   source: '',
   model: null,
   view: null,
-  editorKind: 'loading',
   previewMode: 'rendered',
   slideIndex: 0,
   renderedHtml: '',
   selectedSectionId: '',
-  themeOverride: localStorage.getItem(STORAGE_KEY_THEME) || 'auto',
-  designOverride: localStorage.getItem(STORAGE_KEY_DESIGN) || 'auto',
-  appearanceOverride: localStorage.getItem(STORAGE_KEY_APPEARANCE) || 'auto',
-  appearanceBackgroundOverride: localStorage.getItem(STORAGE_KEY_APPEARANCE_BACKGROUND) || 'default',
-  appearanceFontOverride: localStorage.getItem(STORAGE_KEY_APPEARANCE_FONT) || 'default',
-  appearanceRadiusOverride: localStorage.getItem(STORAGE_KEY_APPEARANCE_RADIUS) || 'default',
-  appearanceFrameOverride: localStorage.getItem(STORAGE_KEY_APPEARANCE_FRAME) || 'default',
-  viewerChromeOverride: localStorage.getItem(STORAGE_KEY_VIEWER_CHROME) || 'full',
-  sourceBaseDir: localStorage.getItem(STORAGE_KEY_SOURCE_BASE) || '',
-  sourceGraphDb: null,
-  selectedGraphNodeId: '',
+  themeOverride: readStored(STORAGE_KEY_THEME) || 'auto',
+  designOverride: readStored(STORAGE_KEY_DESIGN) ?? 'auto',
+  appearanceOverride: readStored(STORAGE_KEY_APPEARANCE) || 'auto',
+  appearanceBackgroundOverride: readStored(STORAGE_KEY_APPEARANCE_BACKGROUND) || 'default',
+  appearanceFontOverride: readStored(STORAGE_KEY_APPEARANCE_FONT) || 'default',
+  appearanceRadiusOverride: readStored(STORAGE_KEY_APPEARANCE_RADIUS) || 'default',
+  appearanceFrameOverride: readStored(STORAGE_KEY_APPEARANCE_FRAME) || 'default',
+  viewerChromeOverride: readStored(STORAGE_KEY_VIEWER_CHROME) || 'full',
+  sourceBaseDir: readStored(STORAGE_KEY_SOURCE_BASE) || '',
+  pages: [],
+  activePage: null,
   renderTimer: null,
+  dirty: false,
   statusTimer: null,
 };
 
@@ -188,10 +183,11 @@ async function boot() {
   populateAppearanceControls();
   renderSnippetGrid();
   renderPatternGuide();
-  bindEvents();
   await restoreOrLoadSample();
-  await initEditor();
+  initTextareaFallback();
+  bindEvents();
   render();
+  initEditor();
 }
 
 function populateOptionSelect(select, options, value, leadingOptions = []) {
@@ -260,77 +256,74 @@ function renderPatternGuide() {
   `).join('');
 }
 
+function showPane(name) {
+  document.querySelector('.workspace').dataset.pane = name;
+  document.querySelectorAll('.pane-switcher button').forEach((button) => {
+    button.setAttribute('aria-pressed', String(button.dataset.pane === name));
+  });
+  if (name === 'preview') applySlideContainScale();
+  if (name === 'editor') state.view?.requestMeasure();
+}
+
 function bindEvents() {
-  dom.themeSelect.addEventListener('change', () => {
-    state.themeOverride = dom.themeSelect.value;
-    localStorage.setItem(STORAGE_KEY_THEME, state.themeOverride);
-    render();
+  const appearance = document.querySelector('.appearance-controls');
+  document.addEventListener('click', (event) => {
+    if (!appearance.contains(event.target)) appearance.open = false;
   });
-
-  dom.designSelect?.addEventListener('change', () => {
-    state.designOverride = dom.designSelect.value;
-    localStorage.setItem(STORAGE_KEY_DESIGN, state.designOverride);
-    render();
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && appearance.open) {
+      appearance.open = false;
+      appearance.querySelector('summary').focus();
+    }
   });
-
-  dom.appearanceSelect?.addEventListener('change', () => {
-    state.appearanceOverride = dom.appearanceSelect.value;
-    localStorage.setItem(STORAGE_KEY_APPEARANCE, state.appearanceOverride);
-    render();
+  document.querySelector('.pane-switcher').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-pane]');
+    if (button) showPane(button.dataset.pane);
   });
+  new ResizeObserver(() => applySlideContainScale()).observe(dom.previewRoot);
 
-  dom.appearanceBackgroundSelect?.addEventListener('change', () => {
-    state.appearanceBackgroundOverride = dom.appearanceBackgroundSelect.value;
-    localStorage.setItem(STORAGE_KEY_APPEARANCE_BACKGROUND, state.appearanceBackgroundOverride);
-    render();
-  });
-
-  dom.appearanceFontSelect?.addEventListener('change', () => {
-    state.appearanceFontOverride = dom.appearanceFontSelect.value;
-    localStorage.setItem(STORAGE_KEY_APPEARANCE_FONT, state.appearanceFontOverride);
-    render();
-  });
-
-  dom.appearanceRadiusSelect?.addEventListener('change', () => {
-    state.appearanceRadiusOverride = dom.appearanceRadiusSelect.value;
-    localStorage.setItem(STORAGE_KEY_APPEARANCE_RADIUS, state.appearanceRadiusOverride);
-    render();
-  });
-
-  dom.appearanceFrameSelect?.addEventListener('change', () => {
-    state.appearanceFrameOverride = dom.appearanceFrameSelect.value;
-    localStorage.setItem(STORAGE_KEY_APPEARANCE_FRAME, state.appearanceFrameOverride);
-    render();
-  });
-
-  dom.viewerChromeSelect?.addEventListener('change', () => {
-    state.viewerChromeOverride = dom.viewerChromeSelect.value;
-    localStorage.setItem(STORAGE_KEY_VIEWER_CHROME, state.viewerChromeOverride);
-    render();
+  const preferences = [
+    [dom.themeSelect, STORAGE_KEY_THEME],
+    [dom.designSelect, STORAGE_KEY_DESIGN],
+    [dom.appearanceSelect, STORAGE_KEY_APPEARANCE],
+    [dom.appearanceBackgroundSelect, STORAGE_KEY_APPEARANCE_BACKGROUND],
+    [dom.appearanceFontSelect, STORAGE_KEY_APPEARANCE_FONT],
+    [dom.appearanceRadiusSelect, STORAGE_KEY_APPEARANCE_RADIUS],
+    [dom.appearanceFrameSelect, STORAGE_KEY_APPEARANCE_FRAME],
+    [dom.viewerChromeSelect, STORAGE_KEY_VIEWER_CHROME],
+  ];
+  for (const [select, key] of preferences) {
+    select.addEventListener('change', () => {
+      writeStored(key, select.value);
+      render();
+    });
+  }
+  window.addEventListener('pagehide', flushDraft);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) flushDraft();
   });
 
   dom.loadSampleBtn.addEventListener('click', async () => {
-    await loadSample();
-    setSource(state.source);
-    render();
+    try {
+      const sample = await fetchSample();
+      if (getSource() && getSource() !== sample && !confirm('현재 문서와 자동 저장본을 샘플로 바꿀까요?')) return;
+      replaceDocument(sample, '');
+    } catch {
+      flashStatus('샘플을 불러올 수 없습니다.', 3000);
+    }
   });
 
   dom.openMdBtn.addEventListener('click', () => dom.openMdInput.click());
   dom.openMdInput.addEventListener('change', async () => {
     const file = dom.openMdInput.files?.[0];
     if (!file) return;
-    state.source = await file.text();
-    state.sourceBaseDir = deriveSourceBaseFromFile(file) || '';
-    if (state.sourceBaseDir) {
-      localStorage.setItem(STORAGE_KEY_SOURCE_BASE, state.sourceBaseDir);
-    } else {
-      localStorage.removeItem(STORAGE_KEY_SOURCE_BASE);
-      console.warn('[source-base-unavailable] browser file input does not expose full directory path');
+    try {
+      replaceDocument(await file.text(), deriveSourceBaseFromFile(file) || '');
+    } catch {
+      flashStatus('파일을 열 수 없습니다.', 3000);
+    } finally {
+      dom.openMdInput.value = '';
     }
-    setSource(state.source);
-    persist();
-    render();
-    dom.openMdInput.value = '';
   });
 
   dom.saveMdBtn.addEventListener('click', () => {
@@ -342,9 +335,10 @@ function bindEvents() {
   dom.saveHtmlBtn.addEventListener('click', async () => {
     const originalLabel = setButtonPending(dom.saveHtmlBtn, 'HTML 생성 중');
     try {
-      const html = await buildStandaloneHtml();
-      downloadFile('document.html', html, 'text/html;charset=utf-8');
-      flashStatus('HTML 파일 저장됨');
+      const exportTarget = resolveExportTarget(dom.exportTargetSelect?.value);
+      const { html, warnings } = await buildStandaloneHtml(exportTarget);
+      downloadFile(EXPORT_TARGET_FILENAMES[exportTarget], html, 'text/html;charset=utf-8');
+      flashStatus(warnings ? 'HTML 저장됨 · 이미지 ' + warnings + '개 경로 확인 필요' : 'HTML 파일 저장됨', warnings ? 4000 : 1400);
       pulseButtonLabel(dom.saveHtmlBtn, '저장됨', 1200, originalLabel);
     } catch (error) {
       console.error('[html-export-failed]', error);
@@ -353,29 +347,21 @@ function bindEvents() {
     }
   });
 
-  dom.sourceGraphBtn?.addEventListener('click', () => {
-    openSourceGraph();
-  });
-
-  dom.sourceGraphCloseBtn?.addEventListener('click', () => {
-    dom.sourceGraphOverlay.hidden = true;
-  });
-
-  dom.sourceGraphRefreshBtn?.addEventListener('click', () => {
-    renderSourceGraph({ force: true });
-  });
-
-  dom.sourceGraphSearch?.addEventListener('input', () => {
-    renderSourceGraphDetails();
-    paintSourceGraph();
-  });
-
-  dom.sourceGraphSvg?.addEventListener('click', (event) => {
-    const node = event.target.closest?.('[data-graph-node]');
-    if (!node) return;
-    state.selectedGraphNodeId = node.getAttribute('data-graph-node') || '';
-    renderSourceGraphDetails();
-    paintSourceGraph();
+  dom.sourceGraphBtn.addEventListener('click', async () => {
+    try {
+      if (!graph) {
+        const { initSourceGraph } = await import('/studio-graph.js');
+        graph ??= initSourceGraph({
+          getDocument: () => ({ model: state.model, source: getSource() }),
+          moveEditorToLine,
+        });
+      }
+      if (state.dirty) render();
+      graph.open();
+    } catch (error) {
+      console.error(error);
+      flashStatus('출처 그래프를 열 수 없습니다.');
+    }
   });
 
   dom.snippetGrid.addEventListener('click', (event) => {
@@ -428,6 +414,7 @@ function bindEvents() {
       handleCodeCopyClick(copyButton);
       return;
     }
+    if (event.target.closest('a, button, summary, input, select, textarea') || !window.getSelection()?.isCollapsed) return;
     const section = event.target.closest('[data-section-id]');
     if (!section) return;
     revealSection(section.dataset.sectionId, { scrollPreview: false });
@@ -445,15 +432,14 @@ function bindEvents() {
     const key = String(event.key || '').toLowerCase();
     if ((event.ctrlKey || event.metaKey) && key === 's') {
       event.preventDefault();
-      state.source = getSource();
-      persist();
-      flashStatus('\uBB38\uC11C \uC800\uC7A5\uB428 (local)');
+      if (persist()) flashStatus('이 브라우저에 저장했습니다.');
       return;
     }
 
-    if (state.previewMode !== 'slides') return;
+    if (state.previewMode !== 'slides' || dom.previewRoot.clientWidth === 0) return;
+    if (!state.pages.length || dom.sourceGraphOverlay.open) return;
     const tag = document.activeElement?.tagName?.toLowerCase();
-    if (tag === 'input' || tag === 'textarea' || document.activeElement?.isContentEditable) return;
+    if (tag === 'input' || tag === 'textarea' || tag === 'select' || document.activeElement?.isContentEditable) return;
     if (event.key === 'ArrowRight' || event.key === 'PageDown') {
       event.preventDefault();
       moveSlide(1);
@@ -462,38 +448,46 @@ function bindEvents() {
       moveSlide(-1);
     }
   });
-  window.addEventListener('resize', () => {
-    applySlideContainScale();
-  });
 }
 
 async function restoreOrLoadSample() {
-  const stored = localStorage.getItem(STORAGE_KEY_MD);
-  if (stored) {
+  const stored = readStored(STORAGE_KEY_MD);
+  if (stored !== null) {
     state.source = stored;
     return;
   }
+  state.sourceBaseDir = '';
   try {
-    await loadSample();
+    state.source = await fetchSample();
   } catch (error) {
     console.warn('Sample load failed, using empty document', error);
-    state.source = '';
   }
 }
 
-async function loadSample() {
-  state.source = await fetch('/examples/sample.md').then((res) => res.text());
-  state.sourceBaseDir = '';
-  localStorage.removeItem(STORAGE_KEY_SOURCE_BASE);
-  persist();
+async function fetchSample() {
+  const response = await fetch('/examples/sample.md');
+  if (!response.ok) throw new Error('Sample unavailable');
+  return response.text();
+}
+
+function replaceDocument(text, baseDir) {
+  showPane('editor');
+  state.sourceBaseDir = baseDir;
+  state.slideIndex = 0;
+  setSource(text);
+  state.dirty = true;
+  render();
 }
 
 async function initEditor() {
-  // Keep the editor writable immediately, then upgrade to CodeMirror if available.
-  initTextareaFallback();
   const cm = await loadCodeMirror();
-  if (!cm) return;
-  initCodeMirror(cm);
+  // Never swap editors under an active cursor or interrupt IME composition.
+  if (!cm || document.activeElement === dom.editorFallback) return;
+  try {
+    initCodeMirror(cm);
+  } catch (error) {
+    console.warn('Using the basic editor', error);
+  }
 }
 
 async function loadCodeMirror() {
@@ -571,6 +565,8 @@ function initCodeMirror(cm) {
       doc: state.source,
       extensions: [
         markdown(),
+        cm.history(),
+        EditorView.contentAttributes.of({ 'aria-label': 'Markdown 편집기' }),
         editorTheme,
         keymap.of([
           {
@@ -589,12 +585,10 @@ function initCodeMirror(cm) {
         EditorView.updateListener.of((update) => {
           if (update.docChanged) {
             state.source = update.state.doc.toString();
-            persist();
             scheduleRender();
           }
           if (update.docChanged || update.selectionSet) {
             updateCursorMeta();
-            syncActiveSectionFromCursor();
           }
         }),
       ],
@@ -602,7 +596,6 @@ function initCodeMirror(cm) {
     parent: dom.editorRoot,
   });
 
-  state.editorKind = 'codemirror';
   dom.editorRoot.hidden = false;
   dom.editorFallback.hidden = true;
   dom.statusText.textContent = '실시간 렌더 준비 완료';
@@ -614,14 +607,20 @@ function initTextareaFallback() {
   dom.editorFallback.hidden = false;
   dom.editorRoot.hidden = true;
   dom.editorFallback.value = state.source;
+  dom.editorFallback.setSelectionRange(0, 0);
   dom.editorFallback.addEventListener('input', () => {
     state.source = dom.editorFallback.value;
-    persist();
     scheduleRender();
   });
+  let allowTabExit = false;
   dom.editorFallback.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && event.isComposing) {
-      event.preventDefault();
+    if (event.isComposing) return;
+    if (event.key === 'Escape') {
+      allowTabExit = true;
+      return;
+    }
+    if (allowTabExit) {
+      allowTabExit = false;
       return;
     }
     if (event.key !== 'Tab') return;
@@ -637,7 +636,6 @@ function initTextareaFallback() {
       input.selectionStart = next;
       input.selectionEnd = next;
       state.source = input.value;
-      persist();
       scheduleRender();
       return;
     }
@@ -652,7 +650,6 @@ function initTextareaFallback() {
         input.selectionEnd = next;
       }
       state.source = input.value;
-      persist();
       scheduleRender();
       return;
     }
@@ -669,26 +666,18 @@ function initTextareaFallback() {
     input.selectionStart = start;
     input.selectionEnd = start + outdented.length;
     state.source = input.value;
-    persist();
     scheduleRender();
   });
-  dom.editorFallback.addEventListener('keyup', () => {
-    updateCursorMeta();
-    syncActiveSectionFromCursor();
-  });
-  dom.editorFallback.addEventListener('click', () => {
-    updateCursorMeta();
-    syncActiveSectionFromCursor();
-  });
-  state.editorKind = 'textarea';
-  dom.statusText.textContent = 'CodeMirror 로드 실패, textarea fallback 사용 중';
-  dom.editorModePill.textContent = 'Fallback';
+  dom.editorFallback.addEventListener('keyup', updateCursorMeta);
+  dom.editorFallback.addEventListener('click', updateCursorMeta);
+  dom.editorFallback.addEventListener('select', updateCursorMeta);
+  dom.statusText.textContent = '편집 준비 완료';
+  dom.editorModePill.textContent = '기본 편집기';
   updateCursorMeta();
 }
 
 function getSource() {
-  if (state.view) return state.view.state.doc.toString();
-  return dom.editorFallback.value || state.source;
+  return state.view ? state.source : dom.editorFallback.value;
 }
 
 function setSource(value) {
@@ -705,11 +694,13 @@ function setSource(value) {
     }
   } else {
     dom.editorFallback.value = text;
+    dom.editorFallback.setSelectionRange(0, 0);
   }
   updateCursorMeta();
 }
 
 function insertText(text) {
+  showPane('editor');
   if (state.view) {
     const selection = state.view.state.selection.main;
     state.view.dispatch({
@@ -728,7 +719,7 @@ function insertText(text) {
   input.value = next;
   input.selectionStart = input.selectionEnd = start + text.length;
   state.source = next;
-  persist();
+  state.dirty = true;
   render();
   input.focus();
 }
@@ -740,6 +731,7 @@ function withInsertionSpacing(text) {
 }
 
 function scheduleRender() {
+  state.dirty = true;
   clearTimeout(state.renderTimer);
   state.renderTimer = setTimeout(render, 110);
 }
@@ -754,9 +746,13 @@ function flashStatus(message, duration = 1400) {
   }, duration);
 }
 
+const buttonTimers = new WeakMap();
+
 function setButtonPending(button, label) {
   if (!button) return '';
-  const original = button.textContent || '';
+  clearTimeout(buttonTimers.get(button));
+  button.dataset.defaultLabel ??= button.textContent;
+  const original = button.dataset.defaultLabel;
   button.textContent = label;
   button.disabled = true;
   return original;
@@ -770,12 +766,12 @@ function restoreButtonLabel(button, label) {
 
 function pulseButtonLabel(button, label, duration = 1200, originalLabel = '') {
   if (!button) return;
-  const original = originalLabel || button.textContent || '';
+  clearTimeout(buttonTimers.get(button));
+  button.dataset.defaultLabel ??= originalLabel || button.textContent;
+  const original = button.dataset.defaultLabel;
   button.textContent = label;
   button.disabled = false;
-  window.setTimeout(() => {
-    restoreButtonLabel(button, original);
-  }, duration);
+  buttonTimers.set(button, window.setTimeout(() => restoreButtonLabel(button, original), duration));
 }
 
 function isAbsoluteAssetPath(value = '') {
@@ -840,19 +836,23 @@ function resolvePageSizing(meta = {}) {
   };
 }
 
-function extractDocumentShellContent(html) {
+function extractPageContent(html) {
   const template = document.createElement('template');
-  template.innerHTML = String(html || '').trim();
+  template.innerHTML = html;
   const shell = template.content.querySelector('.studio-document > .document-shell');
-  return shell ? shell.innerHTML.trim() : String(html || '').trim();
+  if (!shell) return html.trim();
+  if (!shell.textContent.trim() && !shell.querySelector('img,table,pre,code,blockquote,ul,ol,section,article,figure')) return '';
+  return shell.innerHTML.trim();
 }
 
-function isMeaningfulRenderedPage(fragment) {
-  const template = document.createElement('template');
-  template.innerHTML = String(fragment || '').trim();
-  const text = (template.content.textContent || '').replace(/\s+/g, '').trim();
-  if (text) return true;
-  return Boolean(template.content.querySelector('img,table,pre,code,blockquote,ul,ol,section,article,figure'));
+const EXPORT_TARGET_FILENAMES = {
+  standalone: 'document.html',
+  'blog-embed': 'document.blog-embed.html',
+  fragment: 'document.fragment.html',
+};
+
+function resolveExportTarget(value) {
+  return Object.prototype.hasOwnProperty.call(EXPORT_TARGET_FILENAMES, value) ? value : 'standalone';
 }
 
 function buildRenderBundle(source) {
@@ -895,18 +895,24 @@ function buildRenderBundle(source) {
     enableCodeCopy: true,
   };
 
+  const tocStyle = normalizeTocStyle(options.tocStyle ?? model.meta.tocStyle);
+  const buildTocHtml = (sections) => (options.toc ? renderToc(sections, options.tocDepth, tocStyle).trim() : '');
+
   const segments = splitSourceByPageBreak(source);
   if (segments.length <= 1) {
     return {
       model,
       options,
+      sections: model.sections,
+      tocHtml: buildTocHtml(model.sections),
       html: renderDocument(model, options, registry),
     };
   }
 
   const pages = [];
-  for (const segmentSource of segments) {
-    const segmentModel = parseMarkdownDocument(segmentSource);
+  const pageSections = [];
+  const pageModels = assignPageHeadingIds(segments.map((segment) => parseMarkdownDocument(segment)));
+  for (const segmentModel of pageModels) {
     const segmentHtml = renderDocument(
       segmentModel,
       {
@@ -915,14 +921,18 @@ function buildRenderBundle(source) {
       },
       registry,
     );
-    const inner = extractDocumentShellContent(segmentHtml);
-    if (isMeaningfulRenderedPage(inner)) pages.push(inner);
+    const inner = extractPageContent(segmentHtml);
+    if (!inner) continue;
+    pageSections.push(...segmentModel.sections);
+    pages.push(inner);
   }
 
   if (!pages.length) {
     return {
       model,
       options,
+      sections: model.sections,
+      tocHtml: buildTocHtml(model.sections),
       html: renderDocument(model, options, registry),
     };
   }
@@ -957,6 +967,8 @@ function buildRenderBundle(source) {
   return {
     model,
     options,
+    sections: pageSections,
+    tocHtml: buildTocHtml(pageSections),
     html: `
       <div class="studio-document theme-${escapeHtml(options.theme)} mode-${escapeHtml(options.mode)}${intentClass}${designClass}${appearanceClass}"${appearanceData} style="${escapeHtml(styleAttr)}">
         <div class="document-shell is-paginated">
@@ -968,200 +980,37 @@ function buildRenderBundle(source) {
 }
 
 function render() {
+  clearTimeout(state.renderTimer);
+  state.source = getSource();
+  flushDraft();
   try {
-    state.source = getSource();
     const bundle = buildRenderBundle(state.source);
     state.model = bundle.model;
+    // Page-local parsing allocates different IDs. Keep the original editor line numbers.
+    if (bundle.sections !== state.model.sections && bundle.sections.length === state.model.sections.length) {
+      state.model.sections.forEach((section, index) => { section.id = bundle.sections[index].id; });
+    }
     state.renderedHtml = bundle.html;
     dom.previewRoot.innerHTML = state.renderedHtml;
     renderMermaidInContainer(dom.previewRoot);
-    dom.previewSource.textContent = state.renderedHtml.trim();
+    state.pages = Array.from(dom.previewRoot.querySelectorAll('.document-shell.is-paginated > .doc-page'));
+    state.activePage = null;
     dom.statusText.textContent = '실시간 렌더 완료';
     updatePreviewMode();
     updateDocumentMeta();
     renderQualityPanel();
     updateOutlineAndSelection();
-    if (dom.sourceGraphOverlay && !dom.sourceGraphOverlay.hidden) renderSourceGraph({ force: true });
-    persist();
+    graph?.refreshIfOpen();
   } catch (error) {
     console.error(error);
     dom.statusText.textContent = '렌더 실패';
     dom.previewRoot.innerHTML = `<div class="render-error"><pre>${escapeHtml(error.stack || error.message)}</pre></div>`;
-    dom.previewSource.textContent = error.stack || error.message;
+    state.pages = [];
+    state.activePage = null;
+    state.renderedHtml = error.stack || error.message;
     updatePreviewMode();
     renderQualityPanel(error);
   }
-}
-
-function openSourceGraph() {
-  if (!dom.sourceGraphOverlay) return;
-  dom.sourceGraphOverlay.hidden = false;
-  renderSourceGraph({ force: true });
-  dom.sourceGraphSearch?.focus();
-}
-
-function renderSourceGraph({ force = false } = {}) {
-  if (!force && state.sourceGraphDb) {
-    paintSourceGraph();
-    renderSourceGraphDetails();
-    return;
-  }
-  const title = state.model?.meta?.title || state.model?.sections?.[0]?.title || 'current-document.md';
-  const safePath = `${String(title).trim().replace(/[\\/:*?"<>|]+/g, '-').slice(0, 80) || 'current-document'}.md`;
-  state.sourceGraphDb = buildSourceGraphIndex(
-    [
-      {
-        path: safePath,
-        source: getSource(),
-      },
-    ],
-    { includeExternal: true },
-  );
-  const db = state.sourceGraphDb;
-  if (dom.sourceGraphMeta) {
-    dom.sourceGraphMeta.textContent = `${db.tables.documents.length} doc · ${db.tables.links.length} links · ${db.graph.nodes.length} nodes`;
-  }
-  if (!state.selectedGraphNodeId) {
-    state.selectedGraphNodeId = db.graph.nodes.find((node) => node.kind === 'document')?.id || '';
-  }
-  paintSourceGraph();
-  renderSourceGraphDetails();
-}
-
-function getFilteredGraphNodes(db) {
-  const query = String(dom.sourceGraphSearch?.value || '').trim();
-  if (!query) return db.graph.nodes;
-  const resultIds = new Set(searchSourceGraph(db, query, 40).map((doc) => doc.id));
-  const queryLower = query.toLowerCase();
-  return db.graph.nodes.filter((node) => {
-    if (resultIds.has(node.id)) return true;
-    return `${node.label} ${node.path}`.toLowerCase().includes(queryLower);
-  });
-}
-
-function paintSourceGraph() {
-  const svg = dom.sourceGraphSvg;
-  const db = state.sourceGraphDb;
-  if (!svg || !db) return;
-  const width = Math.max(720, svg.clientWidth || 720);
-  const height = Math.max(420, svg.clientHeight || 420);
-  const nodes = getFilteredGraphNodes(db);
-  const nodeIds = new Set(nodes.map((node) => node.id));
-  const edges = db.graph.edges.filter((edge) => nodeIds.has(edge.source) && nodeIds.has(edge.target));
-  const positions = layoutGraph(nodes, width, height);
-  svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-  svg.innerHTML = `
-    <defs>
-      <marker id="graphArrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
-        <path d="M0,0 L8,4 L0,8 Z" fill="rgba(154,171,195,0.72)"></path>
-      </marker>
-    </defs>
-    <g class="source-graph-edges">
-      ${edges
-        .map((edge) => {
-          const source = positions.get(edge.source);
-          const target = positions.get(edge.target);
-          if (!source || !target) return '';
-          return `<line x1="${source.x}" y1="${source.y}" x2="${target.x}" y2="${target.y}" class="source-graph-edge edge-${escapeHtml(edge.status)}" marker-end="url(#graphArrow)" />`;
-        })
-        .join('')}
-    </g>
-    <g class="source-graph-nodes">
-      ${nodes
-        .map((node) => {
-          const pos = positions.get(node.id);
-          if (!pos) return '';
-          const selected = node.id === state.selectedGraphNodeId ? ' is-selected' : '';
-          const radius = Math.min(30, Math.max(13, 10 + Math.sqrt(node.weight || 1) * 4));
-          return `
-            <g class="source-graph-node node-${escapeHtml(node.kind)}${selected}" data-graph-node="${escapeHtml(node.id)}" transform="translate(${pos.x} ${pos.y})">
-              <circle r="${radius}"></circle>
-              <text y="${radius + 17}" text-anchor="middle">${escapeHtml(compactGraphLabel(node.label || node.path))}</text>
-            </g>
-          `;
-        })
-        .join('')}
-    </g>
-  `;
-}
-
-function layoutGraph(nodes, width, height) {
-  const positions = new Map();
-  if (!nodes.length) return positions;
-  const centerX = width / 2;
-  const centerY = height / 2;
-  const docNodes = nodes.filter((node) => node.kind === 'document');
-  const otherNodes = nodes.filter((node) => node.kind !== 'document');
-  docNodes.forEach((node, index) => {
-    const angle = (Math.PI * 2 * index) / Math.max(1, docNodes.length);
-    const radius = docNodes.length <= 1 ? 0 : Math.min(width, height) * 0.18;
-    positions.set(node.id, { x: centerX + Math.cos(angle) * radius, y: centerY + Math.sin(angle) * radius });
-  });
-  otherNodes.forEach((node, index) => {
-    const angle = -Math.PI / 2 + (Math.PI * 2 * index) / Math.max(1, otherNodes.length);
-    const radiusX = Math.max(180, width * 0.36);
-    const radiusY = Math.max(130, height * 0.31);
-    positions.set(node.id, { x: centerX + Math.cos(angle) * radiusX, y: centerY + Math.sin(angle) * radiusY });
-  });
-  return positions;
-}
-
-function renderSourceGraphDetails() {
-  const db = state.sourceGraphDb;
-  if (!dom.sourceGraphDetails || !db) return;
-  const selected = db.graph.nodes.find((node) => node.id === state.selectedGraphNodeId) || db.graph.nodes[0];
-  if (!selected) {
-    dom.sourceGraphDetails.innerHTML = '<div class="empty-note">그래프에 표시할 링크가 없습니다.</div>';
-    return;
-  }
-  const outbound = db.tables.links.filter((link) => link.sourceDocumentId === selected.id);
-  const inbound = db.tables.links.filter((link) => link.targetDocumentId === selected.id);
-  const searchResults = String(dom.sourceGraphSearch?.value || '').trim()
-    ? searchSourceGraph(db, dom.sourceGraphSearch.value, 6)
-    : [];
-  dom.sourceGraphDetails.innerHTML = `
-    <div class="source-graph-detail-block">
-      <span class="source-graph-kicker">${escapeHtml(selected.kind)}</span>
-      <strong>${escapeHtml(selected.label || selected.path)}</strong>
-      <small>${escapeHtml(selected.path || '')}</small>
-    </div>
-    ${searchResults.length ? `
-      <div class="source-graph-detail-block">
-        <span class="source-graph-kicker">Search</span>
-        ${searchResults.map((doc) => `<button type="button" data-graph-pick="${escapeHtml(doc.id)}">${escapeHtml(doc.title || doc.path)}</button>`).join('')}
-      </div>
-    ` : ''}
-    <div class="source-graph-detail-block">
-      <span class="source-graph-kicker">Outbound</span>
-      ${outbound.length ? outbound.map(renderGraphLinkRow).join('') : '<small>연결된 출처 링크가 없습니다.</small>'}
-    </div>
-    <div class="source-graph-detail-block">
-      <span class="source-graph-kicker">Inbound</span>
-      ${inbound.length ? inbound.map(renderGraphLinkRow).join('') : '<small>이 문서를 가리키는 링크가 없습니다.</small>'}
-    </div>
-  `;
-  dom.sourceGraphDetails.querySelectorAll('[data-graph-pick]').forEach((button) => {
-    button.addEventListener('click', () => {
-      state.selectedGraphNodeId = button.getAttribute('data-graph-pick') || '';
-      renderSourceGraphDetails();
-      paintSourceGraph();
-    });
-  });
-}
-
-function renderGraphLinkRow(link) {
-  const target = link.targetPath || link.href;
-  return `
-    <div class="source-graph-link-row">
-      <span>${escapeHtml(link.label || target)}</span>
-      <small>L${Number(link.line) || 1} · ${escapeHtml(link.status)} · ${escapeHtml(target)}</small>
-    </div>
-  `;
-}
-
-function compactGraphLabel(value) {
-  const text = String(value || '').replace(/\s+/g, ' ').trim();
-  return text.length > 22 ? `${text.slice(0, 19)}...` : text;
 }
 
 let mermaidLoaderPromise = null;
@@ -1207,6 +1056,7 @@ function renderMermaidInContainer(container) {
       mermaid.initialize({ startOnLoad: false, securityLevel: 'strict' });
       return Promise.all(
         blocks.map(async (block, index) => {
+          if (!block.isConnected) return;
           const source = block.querySelector('.mermaid-source');
           const renderTarget = block.querySelector('.mermaid-render');
           if (!source || !renderTarget) {
@@ -1234,49 +1084,38 @@ function renderMermaidInContainer(container) {
 function updatePreviewMode() {
   dom.previewRoot.hidden = state.previewMode === 'html';
   dom.previewSource.hidden = state.previewMode !== 'html';
-  dom.previewRoot.classList.toggle('is-slide-mode', state.previewMode === 'slides');
+  if (state.previewMode === 'html') dom.previewSource.textContent = state.renderedHtml.trim();
+  else dom.previewSource.textContent = '';
   dom.previewModeButtons.querySelectorAll('button[data-preview-mode]').forEach((button) => {
-    button.classList.toggle('is-active', button.dataset.previewMode === state.previewMode);
+    const active = button.dataset.previewMode === state.previewMode;
+    button.classList.toggle('is-active', active);
+    button.setAttribute('aria-pressed', String(active));
   });
   syncSlides();
-}
-
-function getPreviewPages() {
-  const pages = Array.from(dom.previewRoot.querySelectorAll('.doc-page'));
-  return pages.filter((page) => isMeaningfulPage(page));
-}
-
-function isMeaningfulPage(page) {
-  const inner = page?.querySelector('.doc-page-inner');
-  if (!inner) return false;
-  const text = (inner.textContent || '').replace(/\s+/g, '').trim();
-  if (text) return true;
-  return Boolean(inner.querySelector('img,table,pre,code,blockquote,ul,ol,section,article,figure,.mermaid-block'));
+  applySlideContainScale();
 }
 
 function moveSlide(delta) {
-  const pages = getPreviewPages();
-  if (!pages.length) return;
-  state.slideIndex = Math.min(Math.max(0, state.slideIndex + delta), pages.length - 1);
+  const index = Math.max(0, Math.min(state.slideIndex + delta, state.pages.length - 1));
+  if (index === state.slideIndex) return;
+  state.slideIndex = index;
   syncSlides();
 }
 
 function applySlideContainScale() {
   if (state.previewMode !== 'slides') return;
   const doc = dom.previewRoot.querySelector('.studio-document');
-  const activePage = dom.previewRoot.querySelector('.doc-page.is-slide-active');
-  if (!doc || !activePage) return;
-  const width = parseFloat(getComputedStyle(doc).getPropertyValue('--page-width')) || 0;
-  const height = parseFloat(getComputedStyle(doc).getPropertyValue('--page-height')) || 0;
+  const activePage = state.activePage;
+  if (!doc || !activePage || !dom.previewRoot.clientWidth) return;
+  const width = activePage.offsetWidth;
+  const height = activePage.offsetHeight;
   if (!width || !height) {
     doc.style.setProperty('--page-scale', '1');
     return;
   }
   const availableWidth = Math.max(120, dom.previewRoot.clientWidth - 28);
   const availableHeight = Math.max(120, dom.previewRoot.clientHeight - 28);
-  const containScale = Math.min(1, availableWidth / width, availableHeight / height);
-  const readableScale = Math.min(0.78, availableHeight / height);
-  const scale = Math.max(containScale, readableScale);
+  const scale = Math.min(1, availableWidth / width, availableHeight / height);
   const safeScale = Number.isFinite(scale) && scale > 0 ? scale : 1;
   doc.style.setProperty('--page-scale', String(safeScale));
   doc.style.setProperty('--scaled-page-width', `${width * safeScale}px`);
@@ -1284,63 +1123,20 @@ function applySlideContainScale() {
 }
 
 function syncSlides() {
-  const allPages = Array.from(dom.previewRoot.querySelectorAll('.doc-page'));
-  const pages = getPreviewPages();
-  const slideMode = state.previewMode === 'slides';
-  allPages.forEach((page) => {
-    const meaningful = isMeaningfulPage(page);
-    page.classList.toggle('is-empty-page', !meaningful);
-    if (!meaningful) page.classList.remove('is-slide-active');
-  });
+  const count = state.pages.length;
+  const enabled = state.previewMode === 'slides' && count > 0;
+  dom.previewRoot.classList.toggle('is-slide-mode', enabled);
+  dom.slideControls.hidden = !enabled || count === 1;
+  state.activePage?.classList.remove('is-slide-active');
+  state.activePage = null;
+  if (!enabled) return;
 
-  if (!slideMode) {
-    allPages.forEach((page) => page.classList.remove('is-slide-active'));
-    if (dom.slideControls) {
-      dom.slideControls.hidden = true;
-      dom.slideControls.style.display = 'none';
-    }
-    const doc = dom.previewRoot.querySelector('.studio-document');
-    if (doc) doc.style.setProperty('--page-scale', '1');
-    return;
-  }
-
-  if (!pages.length) {
-    dom.previewRoot.classList.remove('is-slide-mode');
-    if (dom.slideControls) {
-      dom.slideControls.hidden = true;
-      dom.slideControls.style.display = 'none';
-    }
-    return;
-  }
-
-  if (pages.length === 1) {
-    state.slideIndex = 0;
-    pages[0].classList.add('is-slide-active');
-    if (dom.slideMeta) dom.slideMeta.textContent = '1 / 1';
-    if (dom.prevSlideBtn) dom.prevSlideBtn.disabled = true;
-    if (dom.nextSlideBtn) dom.nextSlideBtn.disabled = true;
-    if (dom.slideControls) {
-      dom.slideControls.hidden = true;
-      dom.slideControls.style.display = 'none';
-    }
-    applySlideContainScale();
-    return;
-  }
-
-  state.slideIndex = Math.min(Math.max(0, Number(state.slideIndex) || 0), pages.length - 1);
-  pages.forEach((page, index) => page.classList.toggle('is-slide-active', index === state.slideIndex));
-  if (!pages.some((page) => page.classList.contains('is-slide-active'))) {
-    state.slideIndex = 0;
-    pages[0].classList.add('is-slide-active');
-  }
-  if (dom.slideMeta) dom.slideMeta.textContent = `${state.slideIndex + 1} / ${pages.length}`;
-  if (dom.prevSlideBtn) dom.prevSlideBtn.disabled = state.slideIndex === 0;
-  if (dom.nextSlideBtn) dom.nextSlideBtn.disabled = state.slideIndex === pages.length - 1;
-  if (dom.slideControls) {
-    dom.slideControls.hidden = false;
-    dom.slideControls.style.display = 'inline-flex';
-  }
-  applySlideContainScale();
+  state.slideIndex = Math.min(state.slideIndex, count - 1);
+  state.activePage = state.pages[state.slideIndex];
+  state.activePage.classList.add('is-slide-active');
+  dom.slideMeta.textContent = (state.slideIndex + 1) + ' / ' + count;
+  dom.prevSlideBtn.disabled = state.slideIndex === 0;
+  dom.nextSlideBtn.disabled = state.slideIndex === count - 1;
 }
 
 function updateDocumentMeta() {
@@ -1357,7 +1153,7 @@ function renderQualityPanel(renderError = null) {
   if (!dom.qualityPanel) return;
   if (renderError) {
     dom.qualityPanel.innerHTML = `
-      <div class="quality-summary quality-error">Render check failed · fix this first</div>
+      <div class="quality-summary quality-error">미리보기를 만들지 못했습니다</div>
       <div class="quality-empty">문법이 깨진 지점을 고친 뒤 다시 저장하거나 미리보기를 갱신하세요.</div>
       <div class="quality-item level-error">${escapeHtml(renderError.message || String(renderError))}</div>
     `;
@@ -1371,13 +1167,13 @@ function renderQualityPanel(renderError = null) {
   }, {});
   const nextIssue = issues[0] || null;
   const summary = issues.length
-    ? `Fix first: ${nextIssue.title}${nextIssue.line ? ` · L${nextIssue.line}` : ''} · Score ${report.score}`
-    : `Score ${report.score} · no document risks found`;
+    ? `${nextIssue.title}${nextIssue.line ? ` · L${nextIssue.line}` : ''} · ${report.score}점`
+    : `문서 검사 통과 · ${report.score}점`;
   dom.qualityPanel.innerHTML = `
     <div class="quality-summary">${escapeHtml(summary)}</div>
     ${
       issues.length
-        ? `<div class="quality-empty">${counts.error || 0} errors · ${counts.warn || 0} warnings · ${counts.info || 0} hints. Click an item to jump to its line.</div>`
+        ? `<div class="quality-empty">오류 ${counts.error || 0} · 경고 ${counts.warn || 0} · 참고 ${counts.info || 0} · 항목을 눌러 해당 줄로 이동하세요.</div>`
         : ''
     }
     ${
@@ -1393,13 +1189,14 @@ function renderQualityPanel(renderError = null) {
               `,
             )
             .join('')
-        : '<div class="quality-empty">문서 구조, 코드, 표, 이미지 기본 체크를 통과했습니다. 다음 단계로 HTML 저장 또는 스타일 점검을 진행하세요.</div>'
+        : '<div class="quality-empty">문서 구조, 코드, 표, 이미지에서 문제를 찾지 못했습니다.</div>'
     }
   `;
 }
 
 function updateCursorMeta() {
   const info = getCursorInfo();
+  syncActiveSectionFromCursor(info.line);
   dom.cursorMeta.textContent = `Ln ${info.line}, Col ${info.column}`;
 }
 
@@ -1411,31 +1208,41 @@ function getCursorInfo() {
   }
   const input = dom.editorFallback;
   const pos = input.selectionStart || 0;
-  const before = input.value.slice(0, pos);
-  const lines = before.split('\n');
-  return { line: lines.length, column: lines[lines.length - 1].length + 1 };
+  let start = 0;
+  let line = 1;
+  const text = input.value;
+  for (let i = 0; i < pos; i++) {
+    if (text.charCodeAt(i) === 10) {
+      start = i + 1;
+      line++;
+    }
+  }
+  return { line, column: pos - start + 1 };
 }
 
 function updateOutlineAndSelection() {
-  syncActiveSectionFromCursor();
+  state.selectedSectionId = null;
   renderOutline();
-  highlightPreviewSelection();
+  updateCursorMeta();
 }
 
-function syncActiveSectionFromCursor() {
-  if (!state.model?.sections?.length) {
-    state.selectedSectionId = '';
-    dom.currentSectionBadge.textContent = '현재 섹션 없음';
-    return;
+function syncActiveSectionFromCursor(line) {
+  const sections = state.model?.sections || [];
+  let low = 0;
+  let high = sections.length;
+  while (low < high) {
+    const mid = (low + high) >>> 1;
+    if (sections[mid].line <= line) low = mid + 1;
+    else high = mid;
   }
-  const line = getCursorInfo().line;
-  let current = state.model.sections[0];
-  for (const section of state.model.sections) {
-    if (section.line <= line) current = section;
-    else break;
-  }
-  state.selectedSectionId = current?.id || '';
-  dom.currentSectionBadge.textContent = current ? `현재 섹션 · ${current.title}` : '현재 섹션 없음';
+  const current = sections[low - 1];
+  const id = current?.id || '';
+  if (state.selectedSectionId === id) return;
+  dom.currentSectionBadge.textContent = current ? '현재 섹션 · ' + current.title : '현재 섹션 없음';
+  state.selectedSectionId = id;
+  dom.outlineList.querySelector('.is-active')?.classList.remove('is-active');
+  if (id) dom.outlineList.querySelector('[data-section-id="' + CSS.escape(id) + '"]')?.classList.add('is-active');
+  highlightPreviewSelection();
 }
 
 function renderOutline() {
@@ -1447,7 +1254,7 @@ function renderOutline() {
     .map((section) => {
       const active = section.id === state.selectedSectionId ? 'is-active' : '';
       return `
-        <button type="button" class="outline-item outline-depth-${section.depth} ${active}" data-section-id="${section.id}">
+        <button type="button" class="outline-item outline-depth-${section.depth} ${active}" data-section-id="${escapeHtml(section.id)}">
           <span class="outline-label">${escapeHtml(section.title)}</span>
           <span class="outline-line">L${section.line}</span>
         </button>
@@ -1457,7 +1264,7 @@ function renderOutline() {
 }
 
 function highlightPreviewSelection() {
-  dom.previewRoot.querySelectorAll('.is-selected').forEach((node) => node.classList.remove('is-selected'));
+  dom.previewRoot.querySelector('[data-section-id].is-selected')?.classList.remove('is-selected');
   if (!state.selectedSectionId) return;
   const target = dom.previewRoot.querySelector(`[data-section-id="${CSS.escape(state.selectedSectionId)}"]`);
   target?.classList.add('is-selected');
@@ -1474,27 +1281,12 @@ function revealSection(sectionId, options = {}) {
   if (!sectionId || !state.model?.sections?.length) return;
   const target = state.model.sections.find((section) => section.id === sectionId);
   if (!target) return;
-  state.selectedSectionId = target.id;
-  dom.currentSectionBadge.textContent = `현재 섹션 · ${target.title}`;
-
-  if (state.view) {
-    const safeLine = Math.min(Math.max(1, target.line), state.view.state.doc.lines);
-    const lineInfo = state.view.state.doc.line(safeLine);
-    state.view.dispatch({ selection: { anchor: lineInfo.from }, scrollIntoView: true });
-    state.view.focus();
-  } else {
-    const pos = positionForLine(dom.editorFallback.value, target.line);
-    dom.editorFallback.focus();
-    dom.editorFallback.setSelectionRange(pos, pos);
-  }
-
-  renderOutline();
-  highlightPreviewSelection();
+  moveEditorToLine(target.line);
   if (options.scrollPreview !== false) {
     const previewTarget = resolvePreviewTarget(sectionId);
     if (previewTarget && state.previewMode === 'slides') {
       const pageNode = previewTarget.closest('.doc-page');
-      const pages = Array.from(dom.previewRoot.querySelectorAll('.doc-page')).filter((page) => !page.classList.contains('is-empty-page'));
+      const pages = state.pages;
       const pageIndex = pageNode ? pages.indexOf(pageNode) : -1;
       if (pageIndex >= 0) {
         state.slideIndex = pageIndex;
@@ -1508,16 +1300,43 @@ function revealSection(sectionId, options = {}) {
 }
 
 function positionForLine(text, lineNumber) {
-  const lines = String(text).split('\n');
-  let position = 0;
-  for (let index = 1; index < Math.min(lineNumber, lines.length); index += 1) {
-    position += lines[index - 1].length + 1;
+  let start = 0;
+  for (let index = 1; index < lineNumber; index++) {
+    const end = text.indexOf('\n', start);
+    if (end === -1) break;
+    start = end + 1;
   }
-  return position;
+  return start;
+}
+
+function readStored(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStored(key, value) {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function flushDraft() {
+  if (state.dirty) persist();
 }
 
 function persist() {
-  localStorage.setItem(STORAGE_KEY_MD, state.source);
+  const saved = writeStored(STORAGE_KEY_MD, state.source)
+    && writeStored(STORAGE_KEY_SOURCE_BASE, state.sourceBaseDir || null);
+  state.dirty = !saved;
+  dom.storageWarning.hidden = saved;
+  return saved;
 }
 
 function downloadFile(filename, content, type) {
@@ -1531,6 +1350,7 @@ function downloadFile(filename, content, type) {
 }
 
 function moveEditorToLine(lineNumber) {
+  showPane('editor');
   const safeLine = Math.max(1, Number(lineNumber) || 1);
   if (state.view) {
     const lineInfo = state.view.state.doc.line(Math.min(safeLine, state.view.state.doc.lines));
@@ -1541,6 +1361,7 @@ function moveEditorToLine(lineNumber) {
   const pos = positionForLine(dom.editorFallback.value, safeLine);
   dom.editorFallback.focus();
   dom.editorFallback.setSelectionRange(pos, pos);
+  updateCursorMeta();
 }
 
 async function copyTextWithFallback(text) {
@@ -1592,28 +1413,44 @@ async function handleCodeCopyClick(button) {
   }, 1200);
 }
 
-async function buildStandaloneHtml() {
-  const documentStyles = await fetch('/document.css').then((res) => res.text());
+async function buildStandaloneHtml(exportTarget = 'standalone') {
   const source = getSource();
   const bundle = buildRenderBundle(source);
   const model = bundle.model;
-  const inlined = await inlineExportImages(bundle.html);
+  const [{ buildStandaloneHtmlDocument, buildEmbeddableHtmlFragment }, documentStyles, inlined] = await Promise.all([
+    import('/core/export-standalone.js'),
+    fetch('/document.css').then((response) => {
+      if (!response.ok) throw new Error('Document CSS unavailable');
+      return response.text();
+    }),
+    inlineExportImages(bundle.html),
+  ]);
   const html = inlined.html;
   const pageCount = (html.match(/class="doc-page"/g) || []).length;
   const exportWarnings = inlined.unresolved.map((src) => `이미지 경로를 해석하지 못했습니다: ${src} (절대 경로 또는 기준 경로 지정 필요)`);
-  if (exportWarnings.length) {
-    flashStatus(`경고: ${exportWarnings.length}개 이미지 경로를 해석하지 못했습니다. 절대 경로를 사용하거나 CLI --base-dir를 사용하세요.`, 2800);
+  const result = (content) => ({ html: content, warnings: exportWarnings.length });
+  if (exportTarget === 'blog-embed' || exportTarget === 'fragment') {
+    return result(buildEmbeddableHtmlFragment({
+      renderedHtml: html,
+      cssText: documentStyles,
+      exportTarget,
+      enableMermaid: exportTarget === 'blog-embed',
+      exportWarnings,
+      tocHtml: bundle.tocHtml || '',
+      hostProvidesTitle: Boolean(model.meta.hostProvidesTitle),
+    }));
   }
-  return buildStandaloneHtmlDocument({
+  return result(buildStandaloneHtmlDocument({
     title: model.meta.title || 'Document',
     renderedHtml: html,
     cssText: documentStyles,
     pageCount,
-    outlineItems: model.sections || [],
+    outlineItems: bundle.sections || model.sections || [],
+    tocHtml: bundle.tocHtml || '',
     enableMermaid: true,
     exportWarnings,
     appearance: bundle.options,
-  });
+  }));
 }
 
 function isResolvableRelativeSrc(src = '') {
@@ -1636,37 +1473,28 @@ function blobToDataUrl(blob) {
 async function inlineExportImages(renderedHtml = '') {
   const template = document.createElement('template');
   template.innerHTML = String(renderedHtml || '');
-  const images = Array.from(template.content.querySelectorAll('img'));
-  const unresolved = [];
-
-  for (const img of images) {
-    const rawSrc = String(img.getAttribute('src') || '').trim();
-    if (!isResolvableRelativeSrc(rawSrc)) continue;
-    try {
-      const absolute = new URL(rawSrc, window.location.href).href;
-      const response = await fetch(absolute);
-      if (!response.ok) throw new Error(`asset-fetch-failed:${response.status}`);
-      const blob = await response.blob();
-      const dataUrl = await blobToDataUrl(blob);
-      if (!dataUrl) throw new Error('empty-data-url');
-      img.setAttribute('src', dataUrl);
-      img.removeAttribute('data-src-resolve-error');
-    } catch (_) {
-      img.setAttribute('data-src-resolve-error', 'true');
-      unresolved.push(rawSrc);
-    }
+  const groups = new Map();
+  for (const img of template.content.querySelectorAll('img')) {
+    const src = (img.getAttribute('src') || '').trim();
+    if (!isResolvableRelativeSrc(src)) continue;
+    if (!groups.has(src)) groups.set(src, []);
+    groups.get(src).push(img);
   }
 
-  return {
-    html: template.innerHTML,
-    unresolved: Array.from(new Set(unresolved)),
-  };
+  const unresolved = [];
+  for (const [src, images] of groups) {
+    try {
+      const response = await fetch(new URL(src, window.location.href));
+      if (!response.ok) throw new Error('Image unavailable');
+      const dataUrl = await blobToDataUrl(await response.blob());
+      for (const img of images) {
+        img.setAttribute('src', dataUrl);
+        img.removeAttribute('data-src-resolve-error');
+      }
+    } catch {
+      for (const img of images) img.setAttribute('data-src-resolve-error', 'true');
+      unresolved.push(src);
+    }
+  }
+  return { html: template.innerHTML, unresolved };
 }
-
-
-
-
-
-
-
-

@@ -11,6 +11,7 @@ interface AppearanceOptions {
 interface PreviewEnhancementOptions {
   preferredViewMode: PreferredViewMode;
   outlineCollapsed: boolean;
+  language?: string;
   appearance: AppearanceOptions;
 }
 
@@ -18,7 +19,7 @@ export function injectPreviewEnhancements(html: string, options: PreviewEnhancem
   const payload = [
     buildResponsiveStyle(),
     buildBridgeScript(options),
-    buildSearchMarkup(),
+    buildSearchMarkup(options.language === 'ko'),
   ].join('\n');
 
   const lower = html.toLowerCase();
@@ -146,7 +147,6 @@ function buildBridgeScript({ preferredViewMode, outlineCollapsed, appearance }: 
   const initialAppearance = ${JSON.stringify(appearance)};
   const vscodeApi = typeof acquireVsCodeApi === 'function' ? acquireVsCodeApi() : null;
   let userChangedMode = false;
-  let autoChangingMode = false;
   let autoChangingOutline = false;
   let stackFitActive = false;
   let stackFillActive = false;
@@ -173,6 +173,7 @@ function buildBridgeScript({ preferredViewMode, outlineCollapsed, appearance }: 
 
   const getOutlineCollapsed = (outline) => Boolean(outline && outline.classList.contains('is-collapsed'));
   const shouldStack = () =>
+    document.body.classList.contains('viewer-chrome-hidden') ||
     window.innerWidth < 980 ||
     preferredViewMode === 'stack' ||
     (preferredViewMode === 'auto' && window.innerWidth < 1400);
@@ -248,8 +249,12 @@ function buildBridgeScript({ preferredViewMode, outlineCollapsed, appearance }: 
     const height = readCssNumber(root, '--page-height', rect.height / Math.max(0.1, currentScale) || 720);
     const nav = document.querySelector('.export-slide-nav');
     const navHeight = nav ? nav.getBoundingClientRect().height + 28 : 72;
+    const toc = document.querySelector('.export-inline-toc');
+    const tocHeight = toc && getComputedStyle(toc).display !== 'none' ? toc.getBoundingClientRect().height + 16 : 0;
+    const menu = document.querySelector('.export-style-menu');
+    const menuHeight = menu && getComputedStyle(menu).position !== 'fixed' && getComputedStyle(menu).display !== 'none' ? menu.getBoundingClientRect().height + 12 : 0;
     const availableWidth = Math.max(120, window.innerWidth - getBodyHorizontalPadding() - 16);
-    const availableHeight = Math.max(120, window.innerHeight - navHeight - 40);
+    const availableHeight = Math.max(120, window.innerHeight - navHeight - 40 - tocHeight - menuHeight);
     const nextScale = Math.min(availableWidth / Math.max(1, width), availableHeight / Math.max(1, height));
     return Number.isFinite(nextScale) ? clampZoom(nextScale) : 1;
   }
@@ -446,21 +451,15 @@ function buildBridgeScript({ preferredViewMode, outlineCollapsed, appearance }: 
 
     const toggle = document.querySelector('.export-slide-nav [data-action="toggle"]');
     const isStacked = isStackedView();
-    const narrow = window.innerWidth < 980;
-    if (!userChangedMode && toggle && shouldStack() && !isStacked) {
-      autoChangingMode = true;
-      toggle.click();
-      autoChangingMode = false;
-    }
-    if (!userChangedMode && toggle && preferredViewMode === 'slides' && !narrow && isStacked) {
-      autoChangingMode = true;
-      toggle.click();
-      autoChangingMode = false;
+    if (!userChangedMode && toggle) {
+      const stacked = shouldStack();
+      window.dispatchEvent(new CustomEvent('agentDocsSetViewMode', { detail: { stacked } }));
+      if (stacked !== isStacked) resetZoomForModeSwitch();
     }
     if (toggle && !toggle.hasAttribute('data-md-studio-mode-bound')) {
       toggle.setAttribute('data-md-studio-mode-bound', '1');
       toggle.addEventListener('click', () => {
-        if (!autoChangingMode) userChangedMode = true;
+        userChangedMode = true;
         window.setTimeout(applyResponsiveState, 0);
       });
     }
@@ -468,12 +467,9 @@ function buildBridgeScript({ preferredViewMode, outlineCollapsed, appearance }: 
     updateResponsiveClasses();
     bindZoomControls();
 
-    const outline = document.querySelector('.export-outline');
-    if (window.innerWidth < 980 && outline && !getOutlineCollapsed(outline)) {
-      autoChangingOutline = true;
-      setOutlineCollapsed(outline, true);
-      autoChangingOutline = false;
-    }
+    // Below 980px the exported CSS hides the fixed outline and shows the in-flow
+    // details TOC instead, so the outline is deliberately left untouched here.
+    // This keeps the user's desktop collapsed/expanded choice intact on resize.
 
     if (isStackedView() && stackFillActive) {
       applyStackFill();
@@ -556,6 +552,7 @@ function buildBridgeScript({ preferredViewMode, outlineCollapsed, appearance }: 
   }
   window.addEventListener('resize', applyResponsiveState);
   window.addEventListener('keydown', (event) => {
+    if (document.body.classList.contains('viewer-chrome-hidden')) return;
     const ctrl = event.ctrlKey || event.metaKey;
     if (!ctrl) return;
     if (event.key === '0') {
@@ -608,7 +605,7 @@ function buildBridgeScript({ preferredViewMode, outlineCollapsed, appearance }: 
 </script>`;
 }
 
-function buildSearchMarkup(): string {
+function buildSearchMarkup(ko: boolean): string {
   return `
 <style>
 #mps-search-bar {
@@ -616,6 +613,8 @@ function buildSearchMarkup(): string {
   top: 12px;
   right: 12px;
   z-index: 99999;
+  box-sizing: border-box;
+  max-width: calc(100vw - 16px);
   display: none;
   align-items: center;
   gap: 5px;
@@ -635,31 +634,43 @@ function buildSearchMarkup(): string {
   border-radius: 3px;
   padding: 3px 8px;
   font-size: 13px;
-  width: 190px;
+  width: 210px;
+  min-width: 0;
+  min-height: 28px;
+  flex: 1 1 auto;
   outline: none;
 }
 #mps-search-input:focus { border-color: var(--vscode-focusBorder, #007fd4); }
-#mps-search-count { min-width: 56px; text-align: center; font-size: 11px; opacity: 0.7; }
+#mps-search-count { min-width: 56px; text-align: center; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mps-search-btn {
   background: transparent;
   border: none;
   color: var(--vscode-editorWidget-foreground, #ccc);
   cursor: pointer;
   font-size: 14px;
-  padding: 2px 5px;
+  padding: 4px;
+  flex: 0 0 28px;
+  min-height: 28px;
   border-radius: 3px;
   line-height: 1;
 }
-.mps-search-btn:hover { background: var(--vscode-toolbar-hoverBackground, rgba(255,255,255,0.1)); }
-mark.mps-hit { background: #ffeb3b; color: #000; border-radius: 2px; padding: 0 1px; }
+.mps-search-btn:disabled { opacity: .45; cursor: default; }
+.mps-search-btn:focus-visible { outline: 2px solid var(--vscode-focusBorder, #007fd4); }
+@media (max-width: 310px) {
+  #mps-search-bar { flex-wrap: wrap; justify-content: flex-end; }
+  #mps-search-input { flex-basis: 100%; }
+  #mps-search-count { margin-right: auto; }
+}
+.mps-search-btn:hover:not(:disabled) { background: var(--vscode-toolbar-hoverBackground, rgba(255,255,255,0.1)); }
+mark.mps-hit { background: #ffeb3b; color: #000; border-radius: 2px; padding: 0; }
 mark.mps-hit.mps-hit-active { background: #ff9800; outline: 2px solid #ff9800; }
 </style>
-<div id="mps-search-bar">
-  <input id="mps-search-input" type="text" placeholder="Search in document..." autocomplete="off" spellcheck="false">
-  <span id="mps-search-count"></span>
-  <button class="mps-search-btn" id="mps-search-prev" title="Previous (Shift+Enter)">↑</button>
-  <button class="mps-search-btn" id="mps-search-next" title="Next (Enter)">↓</button>
-  <button class="mps-search-btn" id="mps-search-close" title="Close (Escape)">✕</button>
+<div id="mps-search-bar" role="search">
+  <input id="mps-search-input" type="text" aria-label="${ko ? '문서에서 찾기' : 'Find in document'}" placeholder="${ko ? '문서에서 찾기' : 'Find in document'}" autocomplete="off" spellcheck="false">
+  <span id="mps-search-count" role="status"></span>
+  <button class="mps-search-btn" id="mps-search-prev" disabled aria-label="${ko ? '이전 결과' : 'Previous'}" title="${ko ? '이전 결과' : 'Previous'} (Shift+Enter)">↑</button>
+  <button class="mps-search-btn" id="mps-search-next" disabled aria-label="${ko ? '다음 결과' : 'Next'}" title="${ko ? '다음 결과' : 'Next'} (Enter)">↓</button>
+  <button class="mps-search-btn" id="mps-search-close" aria-label="${ko ? '닫기' : 'Close'}" title="${ko ? '닫기' : 'Close'} (Escape)">✕</button>
 </div>
 <script>
 (function () {
@@ -678,17 +689,20 @@ mark.mps-hit.mps-hit-active { background: #ff9800; outline: 2px solid #ff9800; }
   let timer = null;
 
   function clearMarks() {
+    const parents = new Set();
     marks.forEach((mark) => {
+      if (mark.parentNode) parents.add(mark.parentNode);
       if (mark.parentNode) mark.parentNode.replaceChild(document.createTextNode(mark.textContent || ''), mark);
     });
-    document.body.normalize();
+    parents.forEach(parent => parent.normalize());
     marks = [];
     currentIndex = -1;
   }
 
   function updateCount() {
+    prevBtn.disabled = nextBtn.disabled = !marks.length;
     if (!lastQuery) countEl.textContent = '';
-    else if (!marks.length) countEl.textContent = 'No results';
+    else if (!marks.length) countEl.textContent = '${ko ? '결과 없음' : 'No results'}';
     else countEl.textContent = (currentIndex + 1) + ' / ' + marks.length;
   }
 
@@ -708,11 +722,10 @@ mark.mps-hit.mps-hit-active { background: #ff9800; outline: 2px solid #ff9800; }
       return;
     }
     const regex = new RegExp(escapeRegex(query), 'gi');
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+    const walker = document.createTreeWalker(document.querySelector('.studio-document') || document.body, NodeFilter.SHOW_TEXT, {
       acceptNode(node) {
         const el = node.parentElement;
-        if (!el || el.closest('#mps-search-bar')) return NodeFilter.FILTER_REJECT;
-        if (['script', 'style', 'noscript'].includes(el.tagName.toLowerCase())) return NodeFilter.FILTER_REJECT;
+        if (!el || el.closest('#mps-search-bar, .export-outline, .export-slide-nav, nav, button, script, style, noscript, textarea, select, svg, [hidden]')) return NodeFilter.FILTER_REJECT;
         return (node.textContent || '').search(regex) >= 0 ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
       },
     });
@@ -736,30 +749,53 @@ mark.mps-hit.mps-hit-active { background: #ff9800; outline: 2px solid #ff9800; }
       if (start < text.length) fragment.appendChild(document.createTextNode(text.slice(start)));
       if (node.parentNode) node.parentNode.replaceChild(fragment, node);
     });
-    currentIndex = marks.length ? 0 : -1;
-    activate(currentIndex);
+    activate(marks.length ? 0 : -1);
   }
 
   function activate(index) {
-    marks.forEach((mark, i) => mark.classList.toggle('mps-hit-active', i === index));
-    if (marks[index]) marks[index].scrollIntoView({ behavior: 'smooth', block: 'center' });
+    marks[currentIndex]?.classList.remove('mps-hit-active');
+    currentIndex = index;
+    const mark = marks[index];
+    if (mark) {
+      mark.classList.add('mps-hit-active');
+      const page = mark.closest('.doc-page');
+      if (page && !document.body.classList.contains('export-stacked') && !page.classList.contains('is-slide-active')) {
+        const number = Array.from(document.querySelectorAll('.doc-page')).indexOf(page) + 1;
+        const hash = '#' + encodeURIComponent(page.id || 'page-' + number);
+        if (location.hash === hash) window.dispatchEvent(new HashChangeEvent('hashchange'));
+        else location.replace(hash);
+      }
+      requestAnimationFrame(() => {
+        if (marks[currentIndex] === mark) mark.scrollIntoView({ behavior: 'instant', block: 'center', inline: 'nearest' });
+      });
+    }
     updateCount();
   }
 
-  function step(delta) {
-    if (!marks.length) return;
-    currentIndex = (currentIndex + delta + marks.length) % marks.length;
-    activate(currentIndex);
+  function runSearch() {
+    clearTimeout(timer);
+    lastQuery = input.value;
+    highlight(lastQuery);
   }
 
+  function step(delta) {
+    if (lastQuery !== input.value) return runSearch();
+    if (!marks.length) return;
+    activate((currentIndex + delta + marks.length) % marks.length);
+  }
+
+  let previousFocus;
   function openSearch() {
+    if (!bar.contains(document.activeElement)) previousFocus = document.activeElement;
     bar.style.display = 'flex';
     input.focus();
     input.select();
   }
 
   function closeSearch() {
+    clearTimeout(timer);
     bar.style.display = 'none';
+    previousFocus?.focus({ preventScroll: true });
     clearMarks();
     input.value = '';
     lastQuery = '';
@@ -768,12 +804,14 @@ mark.mps-hit.mps-hit-active { background: #ff9800; outline: 2px solid #ff9800; }
 
   input.addEventListener('input', () => {
     clearTimeout(timer);
-    timer = setTimeout(() => {
-      lastQuery = input.value;
-      highlight(lastQuery);
-    }, 180);
+    timer = setTimeout(runSearch, 140);
+  });
+  window.addEventListener('message', event => {
+    if (event.data?.type === 'mps-find') openSearch();
   });
   input.addEventListener('keydown', (event) => {
+    event.stopPropagation();
+    if (event.isComposing) return;
     if (event.key === 'Enter') {
       event.preventDefault();
       step(event.shiftKey ? -1 : 1);
@@ -789,7 +827,8 @@ mark.mps-hit.mps-hit-active { background: #ff9800; outline: 2px solid #ff9800; }
       event.preventDefault();
       event.stopPropagation();
       openSearch();
-    } else if (event.key === 'Escape' && bar.style.display !== 'none') {
+    } else if (event.key === 'Escape' && !event.isComposing && bar.style.display === 'flex') {
+      event.stopPropagation();
       closeSearch();
     }
   }, true);

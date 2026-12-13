@@ -1,0 +1,3471 @@
+{
+  "auditedAt": "2026-10-31T09:13:38.571Z",
+  "browser": "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  "sourceBodySha256": "3fdddc32e245101732f1ee02c666e04cc14a4c9bd1c34b394eca7da6e7762d0e",
+  "summary": {
+    "profiles": 12,
+    "pass": 12,
+    "review": 0,
+    "block": 0
+  },
+  "results": [
+    {
+      "id": "technical-reference",
+      "label": "Technical Reference",
+      "bodySha256": "3fdddc32e245101732f1ee02c666e04cc14a4c9bd1c34b394eca7da6e7762d0e",
+      "frontmatter": {
+        "styleProfile": "technical-reference",
+        "theme": "report",
+        "intent": "reference",
+        "appearance": "reader",
+        "appearanceBackground": "plain",
+        "appearanceFont": "noto-kr",
+        "appearanceRadius": "none",
+        "appearanceFrame": "lines",
+        "viewerChrome": "minimal",
+        "toc": true,
+        "tocDepth": 3,
+        "tocStyle": "flat"
+      },
+      "verdict": "PASS",
+      "issues": [],
+      "measurements": {
+        "desktop": {
+          "viewport": {
+            "width": 1280,
+            "height": 900
+          },
+          "document": {
+            "clientWidth": 1265,
+            "scrollWidth": 1265,
+            "height": 5040,
+            "horizontalOverflow": false
+          },
+          "rootClass": "studio-document theme-report mode-web intent-reference profile-technical-reference appearance-reader appearance-bg-plain appearance-font-noto-kr appearance-radius-none appearance-frame-lines",
+          "shellWidth": 920,
+          "paragraph": {
+            "width": 641.58,
+            "fontSize": "17px",
+            "lineHeight": "30.26px",
+            "fontFamily": "\"Noto Sans KR\", Pretendard, \"Malgun Gothic\", sans-serif",
+            "contrast": 14.98
+          },
+          "headings": [
+            {
+              "depth": 1,
+              "fontSize": "40px",
+              "lineHeight": "47.2px",
+              "contrast": 14.98
+            },
+            {
+              "depth": 2,
+              "fontSize": "30px",
+              "lineHeight": "35.4px",
+              "contrast": 14.98
+            },
+            {
+              "depth": 3,
+              "fontSize": "22px",
+              "lineHeight": "25.96px",
+              "contrast": 14.98
+            }
+          ],
+          "toc": {
+            "present": true,
+            "count": 18,
+            "depths": [
+              {
+                "depth": 1,
+                "x": 192.5,
+                "fontSize": "16px",
+                "color": "rgb(22, 38, 59)"
+              },
+              {
+                "depth": 2,
+                "x": 192.5,
+                "fontSize": "14.88px",
+                "color": "rgb(76, 96, 120)"
+              },
+              {
+                "depth": 3,
+                "x": 192.5,
+                "fontSize": "13.76px",
+                "color": "rgb(76, 96, 120)"
+              }
+            ],
+            "aligned": true
+          },
+          "table": {
+            "width": 920,
+            "clientWidth": 918,
+            "scrollWidth": 918,
+            "overflowX": "auto"
+          },
+          "code": {
+            "width": 918,
+            "clientWidth": 918,
+            "scrollWidth": 918,
+            "overflowX": "auto"
+          },
+          "hierarchy": {
+            "borderTopWidth": "1px",
+            "borderLeftWidth": "0px",
+            "borderRadius": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)"
+          },
+          "inlineCode": {
+            "borderRadius": "0px",
+            "paddingLeft": "3.7536px",
+            "paddingRight": "3.7536px"
+          },
+          "content": {
+            "headings": 18,
+            "tables": 1,
+            "codeBlocks": 2
+          },
+          "overflowingElements": []
+        },
+        "mobile": {
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "document": {
+            "clientWidth": 390,
+            "scrollWidth": 390,
+            "height": 6062,
+            "horizontalOverflow": false
+          },
+          "rootClass": "studio-document theme-report mode-web intent-reference profile-technical-reference appearance-reader appearance-bg-plain appearance-font-noto-kr appearance-radius-none appearance-frame-lines",
+          "shellWidth": 374,
+          "paragraph": {
+            "width": 342,
+            "fontSize": "17px",
+            "lineHeight": "30.26px",
+            "fontFamily": "\"Noto Sans KR\", Pretendard, \"Malgun Gothic\", sans-serif",
+            "contrast": 14.98
+          },
+          "headings": [
+            {
+              "depth": 1,
+              "fontSize": "34px",
+              "lineHeight": "40.12px",
+              "contrast": 14.98
+            },
+            {
+              "depth": 2,
+              "fontSize": "26px",
+              "lineHeight": "30.68px",
+              "contrast": 14.98
+            },
+            {
+              "depth": 3,
+              "fontSize": "22px",
+              "lineHeight": "25.96px",
+              "contrast": 14.98
+            }
+          ],
+          "toc": {
+            "present": true,
+            "count": 18,
+            "depths": [
+              {
+                "depth": 1,
+                "x": 44,
+                "fontSize": "16px",
+                "color": "rgb(22, 38, 59)"
+              },
+              {
+                "depth": 2,
+                "x": 44,
+                "fontSize": "14.88px",
+                "color": "rgb(76, 96, 120)"
+              },
+              {
+                "depth": 3,
+                "x": 44,
+                "fontSize": "13.76px",
+                "color": "rgb(76, 96, 120)"
+              }
+            ],
+            "aligned": true
+          },
+          "table": {
+            "width": 342,
+            "clientWidth": 340,
+            "scrollWidth": 360,
+            "overflowX": "auto"
+          },
+          "code": {
+            "width": 340,
+            "clientWidth": 340,
+            "scrollWidth": 463,
+            "overflowX": "auto"
+          },
+          "hierarchy": {
+            "borderTopWidth": "1px",
+            "borderLeftWidth": "0px",
+            "borderRadius": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)"
+          },
+          "inlineCode": {
+            "borderRadius": "0px",
+            "paddingLeft": "3.7536px",
+            "paddingRight": "3.7536px"
+          },
+          "content": {
+            "headings": 18,
+            "tables": 1,
+            "codeBlocks": 2
+          },
+          "overflowingElements": [
+            {
+              "tag": "code",
+              "className": "",
+              "left": 43,
+              "right": 470,
+              "width": 427,
+              "scrollWidth": 0,
+              "clientWidth": 0,
+              "overflowX": "visible"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "code-review",
+      "label": "Code Review",
+      "bodySha256": "3fdddc32e245101732f1ee02c666e04cc14a4c9bd1c34b394eca7da6e7762d0e",
+      "frontmatter": {
+        "styleProfile": "code-review",
+        "theme": "charcoal",
+        "intent": "reference",
+        "appearance": "clean",
+        "appearanceBackground": "cloud",
+        "appearanceFont": "noto-kr",
+        "appearanceRadius": "none",
+        "appearanceFrame": "lines",
+        "viewerChrome": "minimal",
+        "toc": true,
+        "tocDepth": 3,
+        "tocStyle": "flat"
+      },
+      "verdict": "PASS",
+      "issues": [],
+      "measurements": {
+        "desktop": {
+          "viewport": {
+            "width": 1280,
+            "height": 900
+          },
+          "document": {
+            "clientWidth": 1265,
+            "scrollWidth": 1265,
+            "height": 5008,
+            "horizontalOverflow": false
+          },
+          "rootClass": "studio-document theme-charcoal mode-web intent-reference profile-code-review appearance-clean appearance-bg-cloud appearance-font-noto-kr appearance-radius-none appearance-frame-lines",
+          "shellWidth": 980,
+          "paragraph": {
+            "width": 717.05,
+            "fontSize": "17px",
+            "lineHeight": "31.45px",
+            "fontFamily": "\"Noto Sans KR\", Pretendard, \"Malgun Gothic\", sans-serif",
+            "contrast": 15.55
+          },
+          "headings": [
+            {
+              "depth": 1,
+              "fontSize": "40px",
+              "lineHeight": "50px",
+              "contrast": 15.55
+            },
+            {
+              "depth": 2,
+              "fontSize": "30px",
+              "lineHeight": "37.5px",
+              "contrast": 4.82
+            },
+            {
+              "depth": 3,
+              "fontSize": "22px",
+              "lineHeight": "27.5px",
+              "contrast": 15.55
+            }
+          ],
+          "toc": {
+            "present": true,
+            "count": 18,
+            "depths": [
+              {
+                "depth": 1,
+                "x": 185.5,
+                "fontSize": "16px",
+                "color": "rgb(23, 32, 51)"
+              },
+              {
+                "depth": 2,
+                "x": 185.5,
+                "fontSize": "14.88px",
+                "color": "rgb(86, 99, 119)"
+              },
+              {
+                "depth": 3,
+                "x": 185.5,
+                "fontSize": "13.76px",
+                "color": "rgb(86, 99, 119)"
+              }
+            ],
+            "aligned": true
+          },
+          "table": {
+            "width": 928,
+            "clientWidth": 926,
+            "scrollWidth": 926,
+            "overflowX": "auto"
+          },
+          "code": {
+            "width": 926,
+            "clientWidth": 926,
+            "scrollWidth": 926,
+            "overflowX": "auto"
+          },
+          "hierarchy": {
+            "borderTopWidth": "1px",
+            "borderLeftWidth": "0px",
+            "borderRadius": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)"
+          },
+          "inlineCode": {
+            "borderRadius": "0px",
+            "paddingLeft": "3.7536px",
+            "paddingRight": "3.7536px"
+          },
+          "content": {
+            "headings": 18,
+            "tables": 1,
+            "codeBlocks": 2
+          },
+          "overflowingElements": []
+        },
+        "mobile": {
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "document": {
+            "clientWidth": 390,
+            "scrollWidth": 390,
+            "height": 6337,
+            "horizontalOverflow": false
+          },
+          "rootClass": "studio-document theme-charcoal mode-web intent-reference profile-code-review appearance-clean appearance-bg-cloud appearance-font-noto-kr appearance-radius-none appearance-frame-lines",
+          "shellWidth": 374,
+          "paragraph": {
+            "width": 322,
+            "fontSize": "17px",
+            "lineHeight": "31.45px",
+            "fontFamily": "\"Noto Sans KR\", Pretendard, \"Malgun Gothic\", sans-serif",
+            "contrast": 15.55
+          },
+          "headings": [
+            {
+              "depth": 1,
+              "fontSize": "34px",
+              "lineHeight": "42.5px",
+              "contrast": 15.55
+            },
+            {
+              "depth": 2,
+              "fontSize": "26px",
+              "lineHeight": "32.5px",
+              "contrast": 4.82
+            },
+            {
+              "depth": 3,
+              "fontSize": "22px",
+              "lineHeight": "27.5px",
+              "contrast": 15.55
+            }
+          ],
+          "toc": {
+            "present": true,
+            "count": 18,
+            "depths": [
+              {
+                "depth": 1,
+                "x": 51,
+                "fontSize": "16px",
+                "color": "rgb(23, 32, 51)"
+              },
+              {
+                "depth": 2,
+                "x": 51,
+                "fontSize": "14.88px",
+                "color": "rgb(86, 99, 119)"
+              },
+              {
+                "depth": 3,
+                "x": 51,
+                "fontSize": "13.76px",
+                "color": "rgb(86, 99, 119)"
+              }
+            ],
+            "aligned": true
+          },
+          "table": {
+            "width": 322,
+            "clientWidth": 320,
+            "scrollWidth": 360,
+            "overflowX": "auto"
+          },
+          "code": {
+            "width": 320,
+            "clientWidth": 320,
+            "scrollWidth": 463,
+            "overflowX": "auto"
+          },
+          "hierarchy": {
+            "borderTopWidth": "1px",
+            "borderLeftWidth": "0px",
+            "borderRadius": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)"
+          },
+          "inlineCode": {
+            "borderRadius": "0px",
+            "paddingLeft": "3.7536px",
+            "paddingRight": "3.7536px"
+          },
+          "content": {
+            "headings": 18,
+            "tables": 1,
+            "codeBlocks": 2
+          },
+          "overflowingElements": [
+            {
+              "tag": "table",
+              "className": "md-table",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "thead",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tr",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "th",
+              "className": "align-left",
+              "left": 305.81,
+              "right": 395,
+              "width": 89.19,
+              "scrollWidth": 89,
+              "clientWidth": 89,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tbody",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tr",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "td",
+              "className": "align-left",
+              "left": 305.81,
+              "right": 395,
+              "width": 89.19,
+              "scrollWidth": 89,
+              "clientWidth": 89,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tr",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "td",
+              "className": "align-left",
+              "left": 305.81,
+              "right": 395,
+              "width": 89.19,
+              "scrollWidth": 89,
+              "clientWidth": 89,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tr",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "td",
+              "className": "align-left",
+              "left": 305.81,
+              "right": 395,
+              "width": 89.19,
+              "scrollWidth": 89,
+              "clientWidth": 89,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tr",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "research-review",
+      "label": "Research Review",
+      "bodySha256": "3fdddc32e245101732f1ee02c666e04cc14a4c9bd1c34b394eca7da6e7762d0e",
+      "frontmatter": {
+        "styleProfile": "research-review",
+        "theme": "paper",
+        "intent": "report",
+        "appearance": "reader",
+        "appearanceBackground": "ivory",
+        "appearanceFont": "noto-kr",
+        "appearanceRadius": "soft",
+        "appearanceFrame": "none",
+        "viewerChrome": "minimal",
+        "toc": true,
+        "tocDepth": 3,
+        "tocStyle": "flat"
+      },
+      "verdict": "PASS",
+      "issues": [],
+      "measurements": {
+        "desktop": {
+          "viewport": {
+            "width": 1280,
+            "height": 900
+          },
+          "document": {
+            "clientWidth": 1265,
+            "scrollWidth": 1265,
+            "height": 5040,
+            "horizontalOverflow": false
+          },
+          "rootClass": "studio-document theme-paper mode-web intent-report profile-research-review appearance-reader appearance-bg-ivory appearance-font-noto-kr appearance-radius-soft appearance-frame-none",
+          "shellWidth": 920,
+          "paragraph": {
+            "width": 641.58,
+            "fontSize": "17px",
+            "lineHeight": "30.26px",
+            "fontFamily": "\"Noto Sans KR\", Pretendard, \"Malgun Gothic\", sans-serif",
+            "contrast": 12.87
+          },
+          "headings": [
+            {
+              "depth": 1,
+              "fontSize": "40px",
+              "lineHeight": "47.2px",
+              "contrast": 12.87
+            },
+            {
+              "depth": 2,
+              "fontSize": "30px",
+              "lineHeight": "35.4px",
+              "contrast": 12.87
+            },
+            {
+              "depth": 3,
+              "fontSize": "22px",
+              "lineHeight": "25.96px",
+              "contrast": 12.87
+            }
+          ],
+          "toc": {
+            "present": true,
+            "count": 18,
+            "depths": [
+              {
+                "depth": 1,
+                "x": 192.5,
+                "fontSize": "16px",
+                "color": "rgb(32, 35, 28)"
+              },
+              {
+                "depth": 2,
+                "x": 192.5,
+                "fontSize": "14.88px",
+                "color": "rgb(98, 102, 87)"
+              },
+              {
+                "depth": 3,
+                "x": 192.5,
+                "fontSize": "13.76px",
+                "color": "rgb(98, 102, 87)"
+              }
+            ],
+            "aligned": true
+          },
+          "table": {
+            "width": 920,
+            "clientWidth": 918,
+            "scrollWidth": 918,
+            "overflowX": "auto"
+          },
+          "code": {
+            "width": 918,
+            "clientWidth": 918,
+            "scrollWidth": 918,
+            "overflowX": "auto"
+          },
+          "hierarchy": {
+            "borderTopWidth": "1px",
+            "borderLeftWidth": "0px",
+            "borderRadius": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)"
+          },
+          "inlineCode": {
+            "borderRadius": "3px",
+            "paddingLeft": "3.7536px",
+            "paddingRight": "3.7536px"
+          },
+          "content": {
+            "headings": 18,
+            "tables": 1,
+            "codeBlocks": 2
+          },
+          "overflowingElements": []
+        },
+        "mobile": {
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "document": {
+            "clientWidth": 390,
+            "scrollWidth": 390,
+            "height": 6062,
+            "horizontalOverflow": false
+          },
+          "rootClass": "studio-document theme-paper mode-web intent-report profile-research-review appearance-reader appearance-bg-ivory appearance-font-noto-kr appearance-radius-soft appearance-frame-none",
+          "shellWidth": 374,
+          "paragraph": {
+            "width": 342,
+            "fontSize": "17px",
+            "lineHeight": "30.26px",
+            "fontFamily": "\"Noto Sans KR\", Pretendard, \"Malgun Gothic\", sans-serif",
+            "contrast": 12.87
+          },
+          "headings": [
+            {
+              "depth": 1,
+              "fontSize": "34px",
+              "lineHeight": "40.12px",
+              "contrast": 12.87
+            },
+            {
+              "depth": 2,
+              "fontSize": "26px",
+              "lineHeight": "30.68px",
+              "contrast": 12.87
+            },
+            {
+              "depth": 3,
+              "fontSize": "22px",
+              "lineHeight": "25.96px",
+              "contrast": 12.87
+            }
+          ],
+          "toc": {
+            "present": true,
+            "count": 18,
+            "depths": [
+              {
+                "depth": 1,
+                "x": 44,
+                "fontSize": "16px",
+                "color": "rgb(32, 35, 28)"
+              },
+              {
+                "depth": 2,
+                "x": 44,
+                "fontSize": "14.88px",
+                "color": "rgb(98, 102, 87)"
+              },
+              {
+                "depth": 3,
+                "x": 44,
+                "fontSize": "13.76px",
+                "color": "rgb(98, 102, 87)"
+              }
+            ],
+            "aligned": true
+          },
+          "table": {
+            "width": 342,
+            "clientWidth": 340,
+            "scrollWidth": 360,
+            "overflowX": "auto"
+          },
+          "code": {
+            "width": 340,
+            "clientWidth": 340,
+            "scrollWidth": 463,
+            "overflowX": "auto"
+          },
+          "hierarchy": {
+            "borderTopWidth": "1px",
+            "borderLeftWidth": "0px",
+            "borderRadius": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)"
+          },
+          "inlineCode": {
+            "borderRadius": "3px",
+            "paddingLeft": "3.7536px",
+            "paddingRight": "3.7536px"
+          },
+          "content": {
+            "headings": 18,
+            "tables": 1,
+            "codeBlocks": 2
+          },
+          "overflowingElements": [
+            {
+              "tag": "code",
+              "className": "",
+              "left": 43,
+              "right": 470,
+              "width": 427,
+              "scrollWidth": 0,
+              "clientWidth": 0,
+              "overflowX": "visible"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "product-review",
+      "label": "Product Review",
+      "bodySha256": "3fdddc32e245101732f1ee02c666e04cc14a4c9bd1c34b394eca7da6e7762d0e",
+      "frontmatter": {
+        "styleProfile": "product-review",
+        "theme": "editorial",
+        "intent": "report",
+        "appearance": "reader",
+        "appearanceBackground": "ivory",
+        "appearanceFont": "noto-kr",
+        "appearanceRadius": "soft",
+        "appearanceFrame": "none",
+        "viewerChrome": "minimal",
+        "toc": true,
+        "tocDepth": 3,
+        "tocStyle": "flat"
+      },
+      "verdict": "PASS",
+      "issues": [],
+      "measurements": {
+        "desktop": {
+          "viewport": {
+            "width": 1280,
+            "height": 900
+          },
+          "document": {
+            "clientWidth": 1265,
+            "scrollWidth": 1265,
+            "height": 5040,
+            "horizontalOverflow": false
+          },
+          "rootClass": "studio-document theme-editorial mode-web intent-report profile-product-review appearance-reader appearance-bg-ivory appearance-font-noto-kr appearance-radius-soft appearance-frame-none",
+          "shellWidth": 920,
+          "paragraph": {
+            "width": 641.58,
+            "fontSize": "17px",
+            "lineHeight": "30.26px",
+            "fontFamily": "\"Noto Sans KR\", Pretendard, \"Malgun Gothic\", sans-serif",
+            "contrast": 12.87
+          },
+          "headings": [
+            {
+              "depth": 1,
+              "fontSize": "40px",
+              "lineHeight": "47.2px",
+              "contrast": 12.87
+            },
+            {
+              "depth": 2,
+              "fontSize": "30px",
+              "lineHeight": "35.4px",
+              "contrast": 12.87
+            },
+            {
+              "depth": 3,
+              "fontSize": "22px",
+              "lineHeight": "25.96px",
+              "contrast": 12.87
+            }
+          ],
+          "toc": {
+            "present": true,
+            "count": 18,
+            "depths": [
+              {
+                "depth": 1,
+                "x": 192.5,
+                "fontSize": "16px",
+                "color": "rgb(32, 35, 28)"
+              },
+              {
+                "depth": 2,
+                "x": 192.5,
+                "fontSize": "14.88px",
+                "color": "rgb(98, 102, 87)"
+              },
+              {
+                "depth": 3,
+                "x": 192.5,
+                "fontSize": "13.76px",
+                "color": "rgb(98, 102, 87)"
+              }
+            ],
+            "aligned": true
+          },
+          "table": {
+            "width": 920,
+            "clientWidth": 918,
+            "scrollWidth": 918,
+            "overflowX": "auto"
+          },
+          "code": {
+            "width": 918,
+            "clientWidth": 918,
+            "scrollWidth": 918,
+            "overflowX": "auto"
+          },
+          "hierarchy": {
+            "borderTopWidth": "1px",
+            "borderLeftWidth": "0px",
+            "borderRadius": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)"
+          },
+          "inlineCode": {
+            "borderRadius": "3px",
+            "paddingLeft": "3.7536px",
+            "paddingRight": "3.7536px"
+          },
+          "content": {
+            "headings": 18,
+            "tables": 1,
+            "codeBlocks": 2
+          },
+          "overflowingElements": []
+        },
+        "mobile": {
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "document": {
+            "clientWidth": 390,
+            "scrollWidth": 390,
+            "height": 6062,
+            "horizontalOverflow": false
+          },
+          "rootClass": "studio-document theme-editorial mode-web intent-report profile-product-review appearance-reader appearance-bg-ivory appearance-font-noto-kr appearance-radius-soft appearance-frame-none",
+          "shellWidth": 374,
+          "paragraph": {
+            "width": 342,
+            "fontSize": "17px",
+            "lineHeight": "30.26px",
+            "fontFamily": "\"Noto Sans KR\", Pretendard, \"Malgun Gothic\", sans-serif",
+            "contrast": 12.87
+          },
+          "headings": [
+            {
+              "depth": 1,
+              "fontSize": "34px",
+              "lineHeight": "40.12px",
+              "contrast": 12.87
+            },
+            {
+              "depth": 2,
+              "fontSize": "26px",
+              "lineHeight": "30.68px",
+              "contrast": 12.87
+            },
+            {
+              "depth": 3,
+              "fontSize": "22px",
+              "lineHeight": "25.96px",
+              "contrast": 12.87
+            }
+          ],
+          "toc": {
+            "present": true,
+            "count": 18,
+            "depths": [
+              {
+                "depth": 1,
+                "x": 44,
+                "fontSize": "16px",
+                "color": "rgb(32, 35, 28)"
+              },
+              {
+                "depth": 2,
+                "x": 44,
+                "fontSize": "14.88px",
+                "color": "rgb(98, 102, 87)"
+              },
+              {
+                "depth": 3,
+                "x": 44,
+                "fontSize": "13.76px",
+                "color": "rgb(98, 102, 87)"
+              }
+            ],
+            "aligned": true
+          },
+          "table": {
+            "width": 342,
+            "clientWidth": 340,
+            "scrollWidth": 360,
+            "overflowX": "auto"
+          },
+          "code": {
+            "width": 340,
+            "clientWidth": 340,
+            "scrollWidth": 463,
+            "overflowX": "auto"
+          },
+          "hierarchy": {
+            "borderTopWidth": "1px",
+            "borderLeftWidth": "0px",
+            "borderRadius": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)"
+          },
+          "inlineCode": {
+            "borderRadius": "3px",
+            "paddingLeft": "3.7536px",
+            "paddingRight": "3.7536px"
+          },
+          "content": {
+            "headings": 18,
+            "tables": 1,
+            "codeBlocks": 2
+          },
+          "overflowingElements": [
+            {
+              "tag": "code",
+              "className": "",
+              "left": 43,
+              "right": 470,
+              "width": 427,
+              "scrollWidth": 0,
+              "clientWidth": 0,
+              "overflowX": "visible"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "executive-report",
+      "label": "Executive Report",
+      "bodySha256": "3fdddc32e245101732f1ee02c666e04cc14a4c9bd1c34b394eca7da6e7762d0e",
+      "frontmatter": {
+        "styleProfile": "executive-report",
+        "theme": "executive",
+        "intent": "report",
+        "appearance": "clean",
+        "appearanceBackground": "plain",
+        "appearanceFont": "noto-kr",
+        "appearanceRadius": "soft",
+        "appearanceFrame": "lines",
+        "viewerChrome": "minimal",
+        "toc": true,
+        "tocDepth": 3,
+        "tocStyle": "flat"
+      },
+      "verdict": "PASS",
+      "issues": [],
+      "measurements": {
+        "desktop": {
+          "viewport": {
+            "width": 1280,
+            "height": 900
+          },
+          "document": {
+            "clientWidth": 1265,
+            "scrollWidth": 1265,
+            "height": 5008,
+            "horizontalOverflow": false
+          },
+          "rootClass": "studio-document theme-executive mode-web intent-report profile-executive-report appearance-clean appearance-bg-plain appearance-font-noto-kr appearance-radius-soft appearance-frame-lines",
+          "shellWidth": 980,
+          "paragraph": {
+            "width": 717.05,
+            "fontSize": "17px",
+            "lineHeight": "31.45px",
+            "fontFamily": "\"Noto Sans KR\", Pretendard, \"Malgun Gothic\", sans-serif",
+            "contrast": 17.29
+          },
+          "headings": [
+            {
+              "depth": 1,
+              "fontSize": "40px",
+              "lineHeight": "50px",
+              "contrast": 17.29
+            },
+            {
+              "depth": 2,
+              "fontSize": "30px",
+              "lineHeight": "37.5px",
+              "contrast": 17.29
+            },
+            {
+              "depth": 3,
+              "fontSize": "22px",
+              "lineHeight": "27.5px",
+              "contrast": 17.29
+            }
+          ],
+          "toc": {
+            "present": true,
+            "count": 18,
+            "depths": [
+              {
+                "depth": 1,
+                "x": 185.5,
+                "fontSize": "16px",
+                "color": "rgb(17, 24, 39)"
+              },
+              {
+                "depth": 2,
+                "x": 185.5,
+                "fontSize": "14.88px",
+                "color": "rgb(75, 85, 99)"
+              },
+              {
+                "depth": 3,
+                "x": 185.5,
+                "fontSize": "13.76px",
+                "color": "rgb(75, 85, 99)"
+              }
+            ],
+            "aligned": true
+          },
+          "table": {
+            "width": 928,
+            "clientWidth": 926,
+            "scrollWidth": 926,
+            "overflowX": "auto"
+          },
+          "code": {
+            "width": 926,
+            "clientWidth": 926,
+            "scrollWidth": 926,
+            "overflowX": "auto"
+          },
+          "hierarchy": {
+            "borderTopWidth": "1px",
+            "borderLeftWidth": "0px",
+            "borderRadius": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)"
+          },
+          "inlineCode": {
+            "borderRadius": "3px",
+            "paddingLeft": "3.7536px",
+            "paddingRight": "3.7536px"
+          },
+          "content": {
+            "headings": 18,
+            "tables": 1,
+            "codeBlocks": 2
+          },
+          "overflowingElements": []
+        },
+        "mobile": {
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "document": {
+            "clientWidth": 390,
+            "scrollWidth": 390,
+            "height": 6337,
+            "horizontalOverflow": false
+          },
+          "rootClass": "studio-document theme-executive mode-web intent-report profile-executive-report appearance-clean appearance-bg-plain appearance-font-noto-kr appearance-radius-soft appearance-frame-lines",
+          "shellWidth": 374,
+          "paragraph": {
+            "width": 322,
+            "fontSize": "17px",
+            "lineHeight": "31.45px",
+            "fontFamily": "\"Noto Sans KR\", Pretendard, \"Malgun Gothic\", sans-serif",
+            "contrast": 17.29
+          },
+          "headings": [
+            {
+              "depth": 1,
+              "fontSize": "34px",
+              "lineHeight": "42.5px",
+              "contrast": 17.29
+            },
+            {
+              "depth": 2,
+              "fontSize": "26px",
+              "lineHeight": "32.5px",
+              "contrast": 17.29
+            },
+            {
+              "depth": 3,
+              "fontSize": "22px",
+              "lineHeight": "27.5px",
+              "contrast": 17.29
+            }
+          ],
+          "toc": {
+            "present": true,
+            "count": 18,
+            "depths": [
+              {
+                "depth": 1,
+                "x": 51,
+                "fontSize": "16px",
+                "color": "rgb(17, 24, 39)"
+              },
+              {
+                "depth": 2,
+                "x": 51,
+                "fontSize": "14.88px",
+                "color": "rgb(75, 85, 99)"
+              },
+              {
+                "depth": 3,
+                "x": 51,
+                "fontSize": "13.76px",
+                "color": "rgb(75, 85, 99)"
+              }
+            ],
+            "aligned": true
+          },
+          "table": {
+            "width": 322,
+            "clientWidth": 320,
+            "scrollWidth": 360,
+            "overflowX": "auto"
+          },
+          "code": {
+            "width": 320,
+            "clientWidth": 320,
+            "scrollWidth": 463,
+            "overflowX": "auto"
+          },
+          "hierarchy": {
+            "borderTopWidth": "1px",
+            "borderLeftWidth": "0px",
+            "borderRadius": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)"
+          },
+          "inlineCode": {
+            "borderRadius": "3px",
+            "paddingLeft": "3.7536px",
+            "paddingRight": "3.7536px"
+          },
+          "content": {
+            "headings": 18,
+            "tables": 1,
+            "codeBlocks": 2
+          },
+          "overflowingElements": [
+            {
+              "tag": "table",
+              "className": "md-table",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "thead",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tr",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "th",
+              "className": "align-left",
+              "left": 305.81,
+              "right": 395,
+              "width": 89.19,
+              "scrollWidth": 89,
+              "clientWidth": 89,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tbody",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tr",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "td",
+              "className": "align-left",
+              "left": 305.81,
+              "right": 395,
+              "width": 89.19,
+              "scrollWidth": 89,
+              "clientWidth": 89,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tr",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "td",
+              "className": "align-left",
+              "left": 305.81,
+              "right": 395,
+              "width": 89.19,
+              "scrollWidth": 89,
+              "clientWidth": 89,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tr",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "td",
+              "className": "align-left",
+              "left": 305.81,
+              "right": 395,
+              "width": 89.19,
+              "scrollWidth": 89,
+              "clientWidth": 89,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tr",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "data-analysis",
+      "label": "Data Analysis",
+      "bodySha256": "3fdddc32e245101732f1ee02c666e04cc14a4c9bd1c34b394eca7da6e7762d0e",
+      "frontmatter": {
+        "styleProfile": "data-analysis",
+        "theme": "ocean",
+        "intent": "report",
+        "appearance": "clean",
+        "appearanceBackground": "plain",
+        "appearanceFont": "noto-kr",
+        "appearanceRadius": "soft",
+        "appearanceFrame": "lines",
+        "viewerChrome": "minimal",
+        "toc": true,
+        "tocDepth": 3,
+        "tocStyle": "flat"
+      },
+      "verdict": "PASS",
+      "issues": [],
+      "measurements": {
+        "desktop": {
+          "viewport": {
+            "width": 1280,
+            "height": 900
+          },
+          "document": {
+            "clientWidth": 1265,
+            "scrollWidth": 1265,
+            "height": 5008,
+            "horizontalOverflow": false
+          },
+          "rootClass": "studio-document theme-ocean mode-web intent-report profile-data-analysis appearance-clean appearance-bg-plain appearance-font-noto-kr appearance-radius-soft appearance-frame-lines",
+          "shellWidth": 980,
+          "paragraph": {
+            "width": 717.05,
+            "fontSize": "17px",
+            "lineHeight": "31.45px",
+            "fontFamily": "\"Noto Sans KR\", Pretendard, \"Malgun Gothic\", sans-serif",
+            "contrast": 14.19
+          },
+          "headings": [
+            {
+              "depth": 1,
+              "fontSize": "40px",
+              "lineHeight": "50px",
+              "contrast": 14.19
+            },
+            {
+              "depth": 2,
+              "fontSize": "30px",
+              "lineHeight": "37.5px",
+              "contrast": 14.19
+            },
+            {
+              "depth": 3,
+              "fontSize": "22px",
+              "lineHeight": "27.5px",
+              "contrast": 14.19
+            }
+          ],
+          "toc": {
+            "present": true,
+            "count": 18,
+            "depths": [
+              {
+                "depth": 1,
+                "x": 185.5,
+                "fontSize": "16px",
+                "color": "rgb(15, 39, 64)"
+              },
+              {
+                "depth": 2,
+                "x": 185.5,
+                "fontSize": "14.88px",
+                "color": "rgb(75, 103, 133)"
+              },
+              {
+                "depth": 3,
+                "x": 185.5,
+                "fontSize": "13.76px",
+                "color": "rgb(75, 103, 133)"
+              }
+            ],
+            "aligned": true
+          },
+          "table": {
+            "width": 928,
+            "clientWidth": 926,
+            "scrollWidth": 926,
+            "overflowX": "auto"
+          },
+          "code": {
+            "width": 926,
+            "clientWidth": 926,
+            "scrollWidth": 926,
+            "overflowX": "auto"
+          },
+          "hierarchy": {
+            "borderTopWidth": "1px",
+            "borderLeftWidth": "0px",
+            "borderRadius": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)"
+          },
+          "inlineCode": {
+            "borderRadius": "3px",
+            "paddingLeft": "3.7536px",
+            "paddingRight": "3.7536px"
+          },
+          "content": {
+            "headings": 18,
+            "tables": 1,
+            "codeBlocks": 2
+          },
+          "overflowingElements": []
+        },
+        "mobile": {
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "document": {
+            "clientWidth": 390,
+            "scrollWidth": 390,
+            "height": 6337,
+            "horizontalOverflow": false
+          },
+          "rootClass": "studio-document theme-ocean mode-web intent-report profile-data-analysis appearance-clean appearance-bg-plain appearance-font-noto-kr appearance-radius-soft appearance-frame-lines",
+          "shellWidth": 374,
+          "paragraph": {
+            "width": 322,
+            "fontSize": "17px",
+            "lineHeight": "31.45px",
+            "fontFamily": "\"Noto Sans KR\", Pretendard, \"Malgun Gothic\", sans-serif",
+            "contrast": 14.19
+          },
+          "headings": [
+            {
+              "depth": 1,
+              "fontSize": "34px",
+              "lineHeight": "42.5px",
+              "contrast": 14.19
+            },
+            {
+              "depth": 2,
+              "fontSize": "26px",
+              "lineHeight": "32.5px",
+              "contrast": 14.19
+            },
+            {
+              "depth": 3,
+              "fontSize": "22px",
+              "lineHeight": "27.5px",
+              "contrast": 14.19
+            }
+          ],
+          "toc": {
+            "present": true,
+            "count": 18,
+            "depths": [
+              {
+                "depth": 1,
+                "x": 51,
+                "fontSize": "16px",
+                "color": "rgb(15, 39, 64)"
+              },
+              {
+                "depth": 2,
+                "x": 51,
+                "fontSize": "14.88px",
+                "color": "rgb(75, 103, 133)"
+              },
+              {
+                "depth": 3,
+                "x": 51,
+                "fontSize": "13.76px",
+                "color": "rgb(75, 103, 133)"
+              }
+            ],
+            "aligned": true
+          },
+          "table": {
+            "width": 322,
+            "clientWidth": 320,
+            "scrollWidth": 360,
+            "overflowX": "auto"
+          },
+          "code": {
+            "width": 320,
+            "clientWidth": 320,
+            "scrollWidth": 463,
+            "overflowX": "auto"
+          },
+          "hierarchy": {
+            "borderTopWidth": "1px",
+            "borderLeftWidth": "0px",
+            "borderRadius": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)"
+          },
+          "inlineCode": {
+            "borderRadius": "3px",
+            "paddingLeft": "3.7536px",
+            "paddingRight": "3.7536px"
+          },
+          "content": {
+            "headings": 18,
+            "tables": 1,
+            "codeBlocks": 2
+          },
+          "overflowingElements": [
+            {
+              "tag": "table",
+              "className": "md-table",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "thead",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tr",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "th",
+              "className": "align-left",
+              "left": 305.81,
+              "right": 395,
+              "width": 89.19,
+              "scrollWidth": 89,
+              "clientWidth": 89,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tbody",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tr",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "td",
+              "className": "align-left",
+              "left": 305.81,
+              "right": 395,
+              "width": 89.19,
+              "scrollWidth": 89,
+              "clientWidth": 89,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tr",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "td",
+              "className": "align-left",
+              "left": 305.81,
+              "right": 395,
+              "width": 89.19,
+              "scrollWidth": 89,
+              "clientWidth": 89,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tr",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "td",
+              "className": "align-left",
+              "left": 305.81,
+              "right": 395,
+              "width": 89.19,
+              "scrollWidth": 89,
+              "clientWidth": 89,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tr",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "tutorial",
+      "label": "Tutorial",
+      "bodySha256": "3fdddc32e245101732f1ee02c666e04cc14a4c9bd1c34b394eca7da6e7762d0e",
+      "frontmatter": {
+        "styleProfile": "tutorial",
+        "theme": "workshop",
+        "intent": "narrative",
+        "appearance": "reader",
+        "appearanceBackground": "frost",
+        "appearanceFont": "noto-kr",
+        "appearanceRadius": "soft",
+        "appearanceFrame": "none",
+        "viewerChrome": "minimal",
+        "toc": true,
+        "tocDepth": 3,
+        "tocStyle": "flat"
+      },
+      "verdict": "PASS",
+      "issues": [],
+      "measurements": {
+        "desktop": {
+          "viewport": {
+            "width": 1280,
+            "height": 900
+          },
+          "document": {
+            "clientWidth": 1265,
+            "scrollWidth": 1265,
+            "height": 5040,
+            "horizontalOverflow": false
+          },
+          "rootClass": "studio-document theme-workshop mode-web intent-narrative profile-tutorial appearance-reader appearance-bg-frost appearance-font-noto-kr appearance-radius-soft appearance-frame-none",
+          "shellWidth": 920,
+          "paragraph": {
+            "width": 641.58,
+            "fontSize": "17px",
+            "lineHeight": "30.26px",
+            "fontFamily": "\"Noto Sans KR\", Pretendard, \"Malgun Gothic\", sans-serif",
+            "contrast": 12.15
+          },
+          "headings": [
+            {
+              "depth": 1,
+              "fontSize": "40px",
+              "lineHeight": "47.2px",
+              "contrast": 12.15
+            },
+            {
+              "depth": 2,
+              "fontSize": "30px",
+              "lineHeight": "35.4px",
+              "contrast": 12.15
+            },
+            {
+              "depth": 3,
+              "fontSize": "22px",
+              "lineHeight": "25.96px",
+              "contrast": 12.15
+            }
+          ],
+          "toc": {
+            "present": true,
+            "count": 18,
+            "depths": [
+              {
+                "depth": 1,
+                "x": 192.5,
+                "fontSize": "16px",
+                "color": "rgb(16, 41, 50)"
+              },
+              {
+                "depth": 2,
+                "x": 192.5,
+                "fontSize": "14.88px",
+                "color": "rgb(78, 104, 114)"
+              },
+              {
+                "depth": 3,
+                "x": 192.5,
+                "fontSize": "13.76px",
+                "color": "rgb(78, 104, 114)"
+              }
+            ],
+            "aligned": true
+          },
+          "table": {
+            "width": 920,
+            "clientWidth": 918,
+            "scrollWidth": 918,
+            "overflowX": "auto"
+          },
+          "code": {
+            "width": 918,
+            "clientWidth": 918,
+            "scrollWidth": 918,
+            "overflowX": "auto"
+          },
+          "hierarchy": {
+            "borderTopWidth": "1px",
+            "borderLeftWidth": "0px",
+            "borderRadius": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)"
+          },
+          "inlineCode": {
+            "borderRadius": "3px",
+            "paddingLeft": "3.7536px",
+            "paddingRight": "3.7536px"
+          },
+          "content": {
+            "headings": 18,
+            "tables": 1,
+            "codeBlocks": 2
+          },
+          "overflowingElements": []
+        },
+        "mobile": {
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "document": {
+            "clientWidth": 390,
+            "scrollWidth": 390,
+            "height": 6062,
+            "horizontalOverflow": false
+          },
+          "rootClass": "studio-document theme-workshop mode-web intent-narrative profile-tutorial appearance-reader appearance-bg-frost appearance-font-noto-kr appearance-radius-soft appearance-frame-none",
+          "shellWidth": 374,
+          "paragraph": {
+            "width": 342,
+            "fontSize": "17px",
+            "lineHeight": "30.26px",
+            "fontFamily": "\"Noto Sans KR\", Pretendard, \"Malgun Gothic\", sans-serif",
+            "contrast": 12.15
+          },
+          "headings": [
+            {
+              "depth": 1,
+              "fontSize": "34px",
+              "lineHeight": "40.12px",
+              "contrast": 12.15
+            },
+            {
+              "depth": 2,
+              "fontSize": "26px",
+              "lineHeight": "30.68px",
+              "contrast": 12.15
+            },
+            {
+              "depth": 3,
+              "fontSize": "22px",
+              "lineHeight": "25.96px",
+              "contrast": 12.15
+            }
+          ],
+          "toc": {
+            "present": true,
+            "count": 18,
+            "depths": [
+              {
+                "depth": 1,
+                "x": 44,
+                "fontSize": "16px",
+                "color": "rgb(16, 41, 50)"
+              },
+              {
+                "depth": 2,
+                "x": 44,
+                "fontSize": "14.88px",
+                "color": "rgb(78, 104, 114)"
+              },
+              {
+                "depth": 3,
+                "x": 44,
+                "fontSize": "13.76px",
+                "color": "rgb(78, 104, 114)"
+              }
+            ],
+            "aligned": true
+          },
+          "table": {
+            "width": 342,
+            "clientWidth": 340,
+            "scrollWidth": 360,
+            "overflowX": "auto"
+          },
+          "code": {
+            "width": 340,
+            "clientWidth": 340,
+            "scrollWidth": 463,
+            "overflowX": "auto"
+          },
+          "hierarchy": {
+            "borderTopWidth": "1px",
+            "borderLeftWidth": "0px",
+            "borderRadius": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)"
+          },
+          "inlineCode": {
+            "borderRadius": "3px",
+            "paddingLeft": "3.7536px",
+            "paddingRight": "3.7536px"
+          },
+          "content": {
+            "headings": 18,
+            "tables": 1,
+            "codeBlocks": 2
+          },
+          "overflowingElements": [
+            {
+              "tag": "code",
+              "className": "",
+              "left": 43,
+              "right": 470,
+              "width": 427,
+              "scrollWidth": 0,
+              "clientWidth": 0,
+              "overflowX": "visible"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "editorial-blog",
+      "label": "Editorial Blog",
+      "bodySha256": "3fdddc32e245101732f1ee02c666e04cc14a4c9bd1c34b394eca7da6e7762d0e",
+      "frontmatter": {
+        "styleProfile": "editorial-blog",
+        "theme": "paper",
+        "intent": "narrative",
+        "appearance": "reader",
+        "appearanceBackground": "linen",
+        "appearanceFont": "noto-kr",
+        "appearanceRadius": "soft",
+        "appearanceFrame": "none",
+        "viewerChrome": "hidden",
+        "toc": true,
+        "tocDepth": 3,
+        "tocStyle": "flat"
+      },
+      "verdict": "PASS",
+      "issues": [],
+      "measurements": {
+        "desktop": {
+          "viewport": {
+            "width": 1280,
+            "height": 900
+          },
+          "document": {
+            "clientWidth": 1265,
+            "scrollWidth": 1265,
+            "height": 5040,
+            "horizontalOverflow": false
+          },
+          "rootClass": "studio-document theme-paper mode-web intent-narrative profile-editorial-blog appearance-reader appearance-bg-linen appearance-font-noto-kr appearance-radius-soft appearance-frame-none",
+          "shellWidth": 920,
+          "paragraph": {
+            "width": 641.58,
+            "fontSize": "17px",
+            "lineHeight": "30.26px",
+            "fontFamily": "\"Noto Sans KR\", Pretendard, \"Malgun Gothic\", sans-serif",
+            "contrast": 13.06
+          },
+          "headings": [
+            {
+              "depth": 1,
+              "fontSize": "40px",
+              "lineHeight": "47.2px",
+              "contrast": 13.06
+            },
+            {
+              "depth": 2,
+              "fontSize": "30px",
+              "lineHeight": "35.4px",
+              "contrast": 13.06
+            },
+            {
+              "depth": 3,
+              "fontSize": "22px",
+              "lineHeight": "25.96px",
+              "contrast": 13.06
+            }
+          ],
+          "toc": {
+            "present": true,
+            "count": 18,
+            "depths": [
+              {
+                "depth": 1,
+                "x": 192.5,
+                "fontSize": "16px",
+                "color": "rgb(36, 27, 20)"
+              },
+              {
+                "depth": 2,
+                "x": 192.5,
+                "fontSize": "14.88px",
+                "color": "rgb(101, 87, 76)"
+              },
+              {
+                "depth": 3,
+                "x": 192.5,
+                "fontSize": "13.76px",
+                "color": "rgb(101, 87, 76)"
+              }
+            ],
+            "aligned": true
+          },
+          "table": {
+            "width": 920,
+            "clientWidth": 918,
+            "scrollWidth": 918,
+            "overflowX": "auto"
+          },
+          "code": {
+            "width": 918,
+            "clientWidth": 918,
+            "scrollWidth": 918,
+            "overflowX": "auto"
+          },
+          "hierarchy": {
+            "borderTopWidth": "1px",
+            "borderLeftWidth": "0px",
+            "borderRadius": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)"
+          },
+          "inlineCode": {
+            "borderRadius": "3px",
+            "paddingLeft": "3.7536px",
+            "paddingRight": "3.7536px"
+          },
+          "content": {
+            "headings": 18,
+            "tables": 1,
+            "codeBlocks": 2
+          },
+          "overflowingElements": []
+        },
+        "mobile": {
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "document": {
+            "clientWidth": 390,
+            "scrollWidth": 390,
+            "height": 6062,
+            "horizontalOverflow": false
+          },
+          "rootClass": "studio-document theme-paper mode-web intent-narrative profile-editorial-blog appearance-reader appearance-bg-linen appearance-font-noto-kr appearance-radius-soft appearance-frame-none",
+          "shellWidth": 374,
+          "paragraph": {
+            "width": 342,
+            "fontSize": "17px",
+            "lineHeight": "30.26px",
+            "fontFamily": "\"Noto Sans KR\", Pretendard, \"Malgun Gothic\", sans-serif",
+            "contrast": 13.06
+          },
+          "headings": [
+            {
+              "depth": 1,
+              "fontSize": "34px",
+              "lineHeight": "40.12px",
+              "contrast": 13.06
+            },
+            {
+              "depth": 2,
+              "fontSize": "26px",
+              "lineHeight": "30.68px",
+              "contrast": 13.06
+            },
+            {
+              "depth": 3,
+              "fontSize": "22px",
+              "lineHeight": "25.96px",
+              "contrast": 13.06
+            }
+          ],
+          "toc": {
+            "present": true,
+            "count": 18,
+            "depths": [
+              {
+                "depth": 1,
+                "x": 44,
+                "fontSize": "16px",
+                "color": "rgb(36, 27, 20)"
+              },
+              {
+                "depth": 2,
+                "x": 44,
+                "fontSize": "14.88px",
+                "color": "rgb(101, 87, 76)"
+              },
+              {
+                "depth": 3,
+                "x": 44,
+                "fontSize": "13.76px",
+                "color": "rgb(101, 87, 76)"
+              }
+            ],
+            "aligned": true
+          },
+          "table": {
+            "width": 342,
+            "clientWidth": 340,
+            "scrollWidth": 360,
+            "overflowX": "auto"
+          },
+          "code": {
+            "width": 340,
+            "clientWidth": 340,
+            "scrollWidth": 463,
+            "overflowX": "auto"
+          },
+          "hierarchy": {
+            "borderTopWidth": "1px",
+            "borderLeftWidth": "0px",
+            "borderRadius": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)"
+          },
+          "inlineCode": {
+            "borderRadius": "3px",
+            "paddingLeft": "3.7536px",
+            "paddingRight": "3.7536px"
+          },
+          "content": {
+            "headings": 18,
+            "tables": 1,
+            "codeBlocks": 2
+          },
+          "overflowingElements": [
+            {
+              "tag": "code",
+              "className": "",
+              "left": 43,
+              "right": 470,
+              "width": 427,
+              "scrollWidth": 0,
+              "clientWidth": 0,
+              "overflowX": "visible"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "incident-postmortem",
+      "label": "Incident Postmortem",
+      "bodySha256": "3fdddc32e245101732f1ee02c666e04cc14a4c9bd1c34b394eca7da6e7762d0e",
+      "frontmatter": {
+        "styleProfile": "incident-postmortem",
+        "theme": "charcoal",
+        "intent": "reference",
+        "appearance": "clean",
+        "appearanceBackground": "cloud",
+        "appearanceFont": "noto-kr",
+        "appearanceRadius": "none",
+        "appearanceFrame": "lines",
+        "viewerChrome": "minimal",
+        "toc": true,
+        "tocDepth": 3,
+        "tocStyle": "flat"
+      },
+      "verdict": "PASS",
+      "issues": [],
+      "measurements": {
+        "desktop": {
+          "viewport": {
+            "width": 1280,
+            "height": 900
+          },
+          "document": {
+            "clientWidth": 1265,
+            "scrollWidth": 1265,
+            "height": 5008,
+            "horizontalOverflow": false
+          },
+          "rootClass": "studio-document theme-charcoal mode-web intent-reference profile-incident-postmortem appearance-clean appearance-bg-cloud appearance-font-noto-kr appearance-radius-none appearance-frame-lines",
+          "shellWidth": 980,
+          "paragraph": {
+            "width": 717.05,
+            "fontSize": "17px",
+            "lineHeight": "31.45px",
+            "fontFamily": "\"Noto Sans KR\", Pretendard, \"Malgun Gothic\", sans-serif",
+            "contrast": 15.55
+          },
+          "headings": [
+            {
+              "depth": 1,
+              "fontSize": "40px",
+              "lineHeight": "50px",
+              "contrast": 15.55
+            },
+            {
+              "depth": 2,
+              "fontSize": "30px",
+              "lineHeight": "37.5px",
+              "contrast": 15.55
+            },
+            {
+              "depth": 3,
+              "fontSize": "22px",
+              "lineHeight": "27.5px",
+              "contrast": 15.55
+            }
+          ],
+          "toc": {
+            "present": true,
+            "count": 18,
+            "depths": [
+              {
+                "depth": 1,
+                "x": 185.5,
+                "fontSize": "16px",
+                "color": "rgb(23, 32, 51)"
+              },
+              {
+                "depth": 2,
+                "x": 185.5,
+                "fontSize": "14.88px",
+                "color": "rgb(86, 99, 119)"
+              },
+              {
+                "depth": 3,
+                "x": 185.5,
+                "fontSize": "13.76px",
+                "color": "rgb(86, 99, 119)"
+              }
+            ],
+            "aligned": true
+          },
+          "table": {
+            "width": 928,
+            "clientWidth": 926,
+            "scrollWidth": 926,
+            "overflowX": "auto"
+          },
+          "code": {
+            "width": 926,
+            "clientWidth": 926,
+            "scrollWidth": 926,
+            "overflowX": "auto"
+          },
+          "hierarchy": {
+            "borderTopWidth": "1px",
+            "borderLeftWidth": "0px",
+            "borderRadius": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)"
+          },
+          "inlineCode": {
+            "borderRadius": "0px",
+            "paddingLeft": "3.7536px",
+            "paddingRight": "3.7536px"
+          },
+          "content": {
+            "headings": 18,
+            "tables": 1,
+            "codeBlocks": 2
+          },
+          "overflowingElements": []
+        },
+        "mobile": {
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "document": {
+            "clientWidth": 390,
+            "scrollWidth": 390,
+            "height": 6337,
+            "horizontalOverflow": false
+          },
+          "rootClass": "studio-document theme-charcoal mode-web intent-reference profile-incident-postmortem appearance-clean appearance-bg-cloud appearance-font-noto-kr appearance-radius-none appearance-frame-lines",
+          "shellWidth": 374,
+          "paragraph": {
+            "width": 322,
+            "fontSize": "17px",
+            "lineHeight": "31.45px",
+            "fontFamily": "\"Noto Sans KR\", Pretendard, \"Malgun Gothic\", sans-serif",
+            "contrast": 15.55
+          },
+          "headings": [
+            {
+              "depth": 1,
+              "fontSize": "34px",
+              "lineHeight": "42.5px",
+              "contrast": 15.55
+            },
+            {
+              "depth": 2,
+              "fontSize": "26px",
+              "lineHeight": "32.5px",
+              "contrast": 15.55
+            },
+            {
+              "depth": 3,
+              "fontSize": "22px",
+              "lineHeight": "27.5px",
+              "contrast": 15.55
+            }
+          ],
+          "toc": {
+            "present": true,
+            "count": 18,
+            "depths": [
+              {
+                "depth": 1,
+                "x": 51,
+                "fontSize": "16px",
+                "color": "rgb(23, 32, 51)"
+              },
+              {
+                "depth": 2,
+                "x": 51,
+                "fontSize": "14.88px",
+                "color": "rgb(86, 99, 119)"
+              },
+              {
+                "depth": 3,
+                "x": 51,
+                "fontSize": "13.76px",
+                "color": "rgb(86, 99, 119)"
+              }
+            ],
+            "aligned": true
+          },
+          "table": {
+            "width": 322,
+            "clientWidth": 320,
+            "scrollWidth": 360,
+            "overflowX": "auto"
+          },
+          "code": {
+            "width": 320,
+            "clientWidth": 320,
+            "scrollWidth": 463,
+            "overflowX": "auto"
+          },
+          "hierarchy": {
+            "borderTopWidth": "1px",
+            "borderLeftWidth": "0px",
+            "borderRadius": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)"
+          },
+          "inlineCode": {
+            "borderRadius": "0px",
+            "paddingLeft": "3.7536px",
+            "paddingRight": "3.7536px"
+          },
+          "content": {
+            "headings": 18,
+            "tables": 1,
+            "codeBlocks": 2
+          },
+          "overflowingElements": [
+            {
+              "tag": "table",
+              "className": "md-table",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "thead",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tr",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "th",
+              "className": "align-left",
+              "left": 305.81,
+              "right": 395,
+              "width": 89.19,
+              "scrollWidth": 89,
+              "clientWidth": 89,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tbody",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tr",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "td",
+              "className": "align-left",
+              "left": 305.81,
+              "right": 395,
+              "width": 89.19,
+              "scrollWidth": 89,
+              "clientWidth": 89,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tr",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "td",
+              "className": "align-left",
+              "left": 305.81,
+              "right": 395,
+              "width": 89.19,
+              "scrollWidth": 89,
+              "clientWidth": 89,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tr",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "td",
+              "className": "align-left",
+              "left": 305.81,
+              "right": 395,
+              "width": 89.19,
+              "scrollWidth": 89,
+              "clientWidth": 89,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tr",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "decision-record",
+      "label": "Decision Record",
+      "bodySha256": "3fdddc32e245101732f1ee02c666e04cc14a4c9bd1c34b394eca7da6e7762d0e",
+      "frontmatter": {
+        "styleProfile": "decision-record",
+        "theme": "mono",
+        "intent": "reference",
+        "appearance": "flat",
+        "appearanceBackground": "plain",
+        "appearanceFont": "noto-kr",
+        "appearanceRadius": "none",
+        "appearanceFrame": "lines",
+        "viewerChrome": "minimal",
+        "toc": true,
+        "tocDepth": 3,
+        "tocStyle": "flat"
+      },
+      "verdict": "PASS",
+      "issues": [],
+      "measurements": {
+        "desktop": {
+          "viewport": {
+            "width": 1280,
+            "height": 900
+          },
+          "document": {
+            "clientWidth": 1265,
+            "scrollWidth": 1265,
+            "height": 5008,
+            "horizontalOverflow": false
+          },
+          "rootClass": "studio-document theme-mono mode-web intent-reference profile-decision-record appearance-flat appearance-bg-plain appearance-font-noto-kr appearance-radius-none appearance-frame-lines",
+          "shellWidth": 980,
+          "paragraph": {
+            "width": 717.05,
+            "fontSize": "17px",
+            "lineHeight": "31.45px",
+            "fontFamily": "\"Noto Sans KR\", Pretendard, \"Malgun Gothic\", sans-serif",
+            "contrast": 16.48
+          },
+          "headings": [
+            {
+              "depth": 1,
+              "fontSize": "40px",
+              "lineHeight": "50px",
+              "contrast": 16.48
+            },
+            {
+              "depth": 2,
+              "fontSize": "30px",
+              "lineHeight": "37.5px",
+              "contrast": 16.48
+            },
+            {
+              "depth": 3,
+              "fontSize": "22px",
+              "lineHeight": "27.5px",
+              "contrast": 16.48
+            }
+          ],
+          "toc": {
+            "present": true,
+            "count": 18,
+            "depths": [
+              {
+                "depth": 1,
+                "x": 185.5,
+                "fontSize": "16px",
+                "color": "rgb(31, 31, 31)"
+              },
+              {
+                "depth": 2,
+                "x": 185.5,
+                "fontSize": "14.88px",
+                "color": "rgb(85, 85, 85)"
+              },
+              {
+                "depth": 3,
+                "x": 185.5,
+                "fontSize": "13.76px",
+                "color": "rgb(85, 85, 85)"
+              }
+            ],
+            "aligned": true
+          },
+          "table": {
+            "width": 928,
+            "clientWidth": 926,
+            "scrollWidth": 926,
+            "overflowX": "auto"
+          },
+          "code": {
+            "width": 926,
+            "clientWidth": 926,
+            "scrollWidth": 926,
+            "overflowX": "auto"
+          },
+          "hierarchy": {
+            "borderTopWidth": "1px",
+            "borderLeftWidth": "0px",
+            "borderRadius": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)"
+          },
+          "inlineCode": {
+            "borderRadius": "0px",
+            "paddingLeft": "3.7536px",
+            "paddingRight": "3.7536px"
+          },
+          "content": {
+            "headings": 18,
+            "tables": 1,
+            "codeBlocks": 2
+          },
+          "overflowingElements": []
+        },
+        "mobile": {
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "document": {
+            "clientWidth": 390,
+            "scrollWidth": 390,
+            "height": 6337,
+            "horizontalOverflow": false
+          },
+          "rootClass": "studio-document theme-mono mode-web intent-reference profile-decision-record appearance-flat appearance-bg-plain appearance-font-noto-kr appearance-radius-none appearance-frame-lines",
+          "shellWidth": 374,
+          "paragraph": {
+            "width": 322,
+            "fontSize": "17px",
+            "lineHeight": "31.45px",
+            "fontFamily": "\"Noto Sans KR\", Pretendard, \"Malgun Gothic\", sans-serif",
+            "contrast": 16.48
+          },
+          "headings": [
+            {
+              "depth": 1,
+              "fontSize": "34px",
+              "lineHeight": "42.5px",
+              "contrast": 16.48
+            },
+            {
+              "depth": 2,
+              "fontSize": "26px",
+              "lineHeight": "32.5px",
+              "contrast": 16.48
+            },
+            {
+              "depth": 3,
+              "fontSize": "22px",
+              "lineHeight": "27.5px",
+              "contrast": 16.48
+            }
+          ],
+          "toc": {
+            "present": true,
+            "count": 18,
+            "depths": [
+              {
+                "depth": 1,
+                "x": 51,
+                "fontSize": "16px",
+                "color": "rgb(31, 31, 31)"
+              },
+              {
+                "depth": 2,
+                "x": 51,
+                "fontSize": "14.88px",
+                "color": "rgb(85, 85, 85)"
+              },
+              {
+                "depth": 3,
+                "x": 51,
+                "fontSize": "13.76px",
+                "color": "rgb(85, 85, 85)"
+              }
+            ],
+            "aligned": true
+          },
+          "table": {
+            "width": 322,
+            "clientWidth": 320,
+            "scrollWidth": 360,
+            "overflowX": "auto"
+          },
+          "code": {
+            "width": 320,
+            "clientWidth": 320,
+            "scrollWidth": 463,
+            "overflowX": "auto"
+          },
+          "hierarchy": {
+            "borderTopWidth": "1px",
+            "borderLeftWidth": "0px",
+            "borderRadius": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)"
+          },
+          "inlineCode": {
+            "borderRadius": "0px",
+            "paddingLeft": "3.7536px",
+            "paddingRight": "3.7536px"
+          },
+          "content": {
+            "headings": 18,
+            "tables": 1,
+            "codeBlocks": 2
+          },
+          "overflowingElements": [
+            {
+              "tag": "table",
+              "className": "md-table",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "thead",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tr",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "th",
+              "className": "align-left",
+              "left": 305.81,
+              "right": 395,
+              "width": 89.19,
+              "scrollWidth": 89,
+              "clientWidth": 89,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tbody",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tr",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "td",
+              "className": "align-left",
+              "left": 305.81,
+              "right": 395,
+              "width": 89.19,
+              "scrollWidth": 89,
+              "clientWidth": 89,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tr",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "td",
+              "className": "align-left",
+              "left": 305.81,
+              "right": 395,
+              "width": 89.19,
+              "scrollWidth": 89,
+              "clientWidth": 89,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tr",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "td",
+              "className": "align-left",
+              "left": 305.81,
+              "right": 395,
+              "width": 89.19,
+              "scrollWidth": 89,
+              "clientWidth": 89,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tr",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "proposal-pitch",
+      "label": "Proposal Pitch",
+      "bodySha256": "3fdddc32e245101732f1ee02c666e04cc14a4c9bd1c34b394eca7da6e7762d0e",
+      "frontmatter": {
+        "styleProfile": "proposal-pitch",
+        "theme": "conference",
+        "intent": "pitch",
+        "appearance": "clean",
+        "appearanceBackground": "plain",
+        "appearanceFont": "noto-kr",
+        "appearanceRadius": "soft",
+        "appearanceFrame": "none",
+        "viewerChrome": "minimal",
+        "toc": true,
+        "tocDepth": 3,
+        "tocStyle": "flat"
+      },
+      "verdict": "PASS",
+      "issues": [],
+      "measurements": {
+        "desktop": {
+          "viewport": {
+            "width": 1280,
+            "height": 900
+          },
+          "document": {
+            "clientWidth": 1265,
+            "scrollWidth": 1265,
+            "height": 5008,
+            "horizontalOverflow": false
+          },
+          "rootClass": "studio-document theme-conference mode-web intent-pitch profile-proposal-pitch appearance-clean appearance-bg-plain appearance-font-noto-kr appearance-radius-soft appearance-frame-none",
+          "shellWidth": 980,
+          "paragraph": {
+            "width": 717.05,
+            "fontSize": "17px",
+            "lineHeight": "31.45px",
+            "fontFamily": "\"Noto Sans KR\", Pretendard, \"Malgun Gothic\", sans-serif",
+            "contrast": 17.28
+          },
+          "headings": [
+            {
+              "depth": 1,
+              "fontSize": "40px",
+              "lineHeight": "50px",
+              "contrast": 17.28
+            },
+            {
+              "depth": 2,
+              "fontSize": "30px",
+              "lineHeight": "37.5px",
+              "contrast": 17.28
+            },
+            {
+              "depth": 3,
+              "fontSize": "22px",
+              "lineHeight": "27.5px",
+              "contrast": 17.28
+            }
+          ],
+          "toc": {
+            "present": true,
+            "count": 18,
+            "depths": [
+              {
+                "depth": 1,
+                "x": 185.5,
+                "fontSize": "16px",
+                "color": "rgb(243, 247, 255)"
+              },
+              {
+                "depth": 2,
+                "x": 185.5,
+                "fontSize": "14.88px",
+                "color": "rgb(188, 200, 220)"
+              },
+              {
+                "depth": 3,
+                "x": 185.5,
+                "fontSize": "13.76px",
+                "color": "rgb(188, 200, 220)"
+              }
+            ],
+            "aligned": true
+          },
+          "table": {
+            "width": 928,
+            "clientWidth": 926,
+            "scrollWidth": 926,
+            "overflowX": "auto"
+          },
+          "code": {
+            "width": 926,
+            "clientWidth": 926,
+            "scrollWidth": 926,
+            "overflowX": "auto"
+          },
+          "hierarchy": {
+            "borderTopWidth": "1px",
+            "borderLeftWidth": "0px",
+            "borderRadius": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)"
+          },
+          "inlineCode": {
+            "borderRadius": "3px",
+            "paddingLeft": "3.7536px",
+            "paddingRight": "3.7536px"
+          },
+          "content": {
+            "headings": 18,
+            "tables": 1,
+            "codeBlocks": 2
+          },
+          "overflowingElements": []
+        },
+        "mobile": {
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "document": {
+            "clientWidth": 390,
+            "scrollWidth": 390,
+            "height": 6337,
+            "horizontalOverflow": false
+          },
+          "rootClass": "studio-document theme-conference mode-web intent-pitch profile-proposal-pitch appearance-clean appearance-bg-plain appearance-font-noto-kr appearance-radius-soft appearance-frame-none",
+          "shellWidth": 374,
+          "paragraph": {
+            "width": 322,
+            "fontSize": "17px",
+            "lineHeight": "31.45px",
+            "fontFamily": "\"Noto Sans KR\", Pretendard, \"Malgun Gothic\", sans-serif",
+            "contrast": 17.28
+          },
+          "headings": [
+            {
+              "depth": 1,
+              "fontSize": "34px",
+              "lineHeight": "42.5px",
+              "contrast": 17.28
+            },
+            {
+              "depth": 2,
+              "fontSize": "26px",
+              "lineHeight": "32.5px",
+              "contrast": 17.28
+            },
+            {
+              "depth": 3,
+              "fontSize": "22px",
+              "lineHeight": "27.5px",
+              "contrast": 17.28
+            }
+          ],
+          "toc": {
+            "present": true,
+            "count": 18,
+            "depths": [
+              {
+                "depth": 1,
+                "x": 51,
+                "fontSize": "16px",
+                "color": "rgb(243, 247, 255)"
+              },
+              {
+                "depth": 2,
+                "x": 51,
+                "fontSize": "14.88px",
+                "color": "rgb(188, 200, 220)"
+              },
+              {
+                "depth": 3,
+                "x": 51,
+                "fontSize": "13.76px",
+                "color": "rgb(188, 200, 220)"
+              }
+            ],
+            "aligned": true
+          },
+          "table": {
+            "width": 322,
+            "clientWidth": 320,
+            "scrollWidth": 360,
+            "overflowX": "auto"
+          },
+          "code": {
+            "width": 320,
+            "clientWidth": 320,
+            "scrollWidth": 463,
+            "overflowX": "auto"
+          },
+          "hierarchy": {
+            "borderTopWidth": "1px",
+            "borderLeftWidth": "0px",
+            "borderRadius": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)"
+          },
+          "inlineCode": {
+            "borderRadius": "3px",
+            "paddingLeft": "3.7536px",
+            "paddingRight": "3.7536px"
+          },
+          "content": {
+            "headings": 18,
+            "tables": 1,
+            "codeBlocks": 2
+          },
+          "overflowingElements": [
+            {
+              "tag": "table",
+              "className": "md-table",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "thead",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tr",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "th",
+              "className": "align-left",
+              "left": 305.81,
+              "right": 395,
+              "width": 89.19,
+              "scrollWidth": 89,
+              "clientWidth": 89,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tbody",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tr",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "td",
+              "className": "align-left",
+              "left": 305.81,
+              "right": 395,
+              "width": 89.19,
+              "scrollWidth": 89,
+              "clientWidth": 89,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tr",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "td",
+              "className": "align-left",
+              "left": 305.81,
+              "right": 395,
+              "width": 89.19,
+              "scrollWidth": 89,
+              "clientWidth": 89,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tr",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "td",
+              "className": "align-left",
+              "left": 305.81,
+              "right": 395,
+              "width": 89.19,
+              "scrollWidth": 89,
+              "clientWidth": 89,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tr",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "meeting-brief",
+      "label": "Meeting Brief",
+      "bodySha256": "3fdddc32e245101732f1ee02c666e04cc14a4c9bd1c34b394eca7da6e7762d0e",
+      "frontmatter": {
+        "styleProfile": "meeting-brief",
+        "theme": "report",
+        "intent": "report",
+        "appearance": "clean",
+        "appearanceBackground": "plain",
+        "appearanceFont": "noto-kr",
+        "appearanceRadius": "soft",
+        "appearanceFrame": "lines",
+        "viewerChrome": "minimal",
+        "toc": true,
+        "tocDepth": 3,
+        "tocStyle": "flat"
+      },
+      "verdict": "PASS",
+      "issues": [],
+      "measurements": {
+        "desktop": {
+          "viewport": {
+            "width": 1280,
+            "height": 900
+          },
+          "document": {
+            "clientWidth": 1265,
+            "scrollWidth": 1265,
+            "height": 5008,
+            "horizontalOverflow": false
+          },
+          "rootClass": "studio-document theme-report mode-web intent-report profile-meeting-brief appearance-clean appearance-bg-plain appearance-font-noto-kr appearance-radius-soft appearance-frame-lines",
+          "shellWidth": 980,
+          "paragraph": {
+            "width": 717.05,
+            "fontSize": "17px",
+            "lineHeight": "31.45px",
+            "fontFamily": "\"Noto Sans KR\", Pretendard, \"Malgun Gothic\", sans-serif",
+            "contrast": 14.98
+          },
+          "headings": [
+            {
+              "depth": 1,
+              "fontSize": "40px",
+              "lineHeight": "50px",
+              "contrast": 14.98
+            },
+            {
+              "depth": 2,
+              "fontSize": "30px",
+              "lineHeight": "37.5px",
+              "contrast": 14.98
+            },
+            {
+              "depth": 3,
+              "fontSize": "22px",
+              "lineHeight": "27.5px",
+              "contrast": 14.98
+            }
+          ],
+          "toc": {
+            "present": true,
+            "count": 18,
+            "depths": [
+              {
+                "depth": 1,
+                "x": 185.5,
+                "fontSize": "16px",
+                "color": "rgb(22, 38, 59)"
+              },
+              {
+                "depth": 2,
+                "x": 185.5,
+                "fontSize": "14.88px",
+                "color": "rgb(76, 96, 120)"
+              },
+              {
+                "depth": 3,
+                "x": 185.5,
+                "fontSize": "13.76px",
+                "color": "rgb(76, 96, 120)"
+              }
+            ],
+            "aligned": true
+          },
+          "table": {
+            "width": 928,
+            "clientWidth": 926,
+            "scrollWidth": 926,
+            "overflowX": "auto"
+          },
+          "code": {
+            "width": 926,
+            "clientWidth": 926,
+            "scrollWidth": 926,
+            "overflowX": "auto"
+          },
+          "hierarchy": {
+            "borderTopWidth": "1px",
+            "borderLeftWidth": "0px",
+            "borderRadius": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)"
+          },
+          "inlineCode": {
+            "borderRadius": "3px",
+            "paddingLeft": "3.7536px",
+            "paddingRight": "3.7536px"
+          },
+          "content": {
+            "headings": 18,
+            "tables": 1,
+            "codeBlocks": 2
+          },
+          "overflowingElements": []
+        },
+        "mobile": {
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "document": {
+            "clientWidth": 390,
+            "scrollWidth": 390,
+            "height": 6337,
+            "horizontalOverflow": false
+          },
+          "rootClass": "studio-document theme-report mode-web intent-report profile-meeting-brief appearance-clean appearance-bg-plain appearance-font-noto-kr appearance-radius-soft appearance-frame-lines",
+          "shellWidth": 374,
+          "paragraph": {
+            "width": 322,
+            "fontSize": "17px",
+            "lineHeight": "31.45px",
+            "fontFamily": "\"Noto Sans KR\", Pretendard, \"Malgun Gothic\", sans-serif",
+            "contrast": 14.98
+          },
+          "headings": [
+            {
+              "depth": 1,
+              "fontSize": "34px",
+              "lineHeight": "42.5px",
+              "contrast": 14.98
+            },
+            {
+              "depth": 2,
+              "fontSize": "26px",
+              "lineHeight": "32.5px",
+              "contrast": 14.98
+            },
+            {
+              "depth": 3,
+              "fontSize": "22px",
+              "lineHeight": "27.5px",
+              "contrast": 14.98
+            }
+          ],
+          "toc": {
+            "present": true,
+            "count": 18,
+            "depths": [
+              {
+                "depth": 1,
+                "x": 51,
+                "fontSize": "16px",
+                "color": "rgb(22, 38, 59)"
+              },
+              {
+                "depth": 2,
+                "x": 51,
+                "fontSize": "14.88px",
+                "color": "rgb(76, 96, 120)"
+              },
+              {
+                "depth": 3,
+                "x": 51,
+                "fontSize": "13.76px",
+                "color": "rgb(76, 96, 120)"
+              }
+            ],
+            "aligned": true
+          },
+          "table": {
+            "width": 322,
+            "clientWidth": 320,
+            "scrollWidth": 360,
+            "overflowX": "auto"
+          },
+          "code": {
+            "width": 320,
+            "clientWidth": 320,
+            "scrollWidth": 463,
+            "overflowX": "auto"
+          },
+          "hierarchy": {
+            "borderTopWidth": "1px",
+            "borderLeftWidth": "0px",
+            "borderRadius": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)"
+          },
+          "inlineCode": {
+            "borderRadius": "3px",
+            "paddingLeft": "3.7536px",
+            "paddingRight": "3.7536px"
+          },
+          "content": {
+            "headings": 18,
+            "tables": 1,
+            "codeBlocks": 2
+          },
+          "overflowingElements": [
+            {
+              "tag": "table",
+              "className": "md-table",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "thead",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tr",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "th",
+              "className": "align-left",
+              "left": 305.81,
+              "right": 395,
+              "width": 89.19,
+              "scrollWidth": 89,
+              "clientWidth": 89,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tbody",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tr",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "td",
+              "className": "align-left",
+              "left": 305.81,
+              "right": 395,
+              "width": 89.19,
+              "scrollWidth": 89,
+              "clientWidth": 89,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tr",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "td",
+              "className": "align-left",
+              "left": 305.81,
+              "right": 395,
+              "width": 89.19,
+              "scrollWidth": 89,
+              "clientWidth": 89,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tr",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "td",
+              "className": "align-left",
+              "left": 305.81,
+              "right": 395,
+              "width": 89.19,
+              "scrollWidth": 89,
+              "clientWidth": 89,
+              "overflowX": "visible"
+            },
+            {
+              "tag": "tr",
+              "className": "",
+              "left": 35,
+              "right": 395,
+              "width": 360,
+              "scrollWidth": 360,
+              "clientWidth": 360,
+              "overflowX": "visible"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -401,6 +401,36 @@ let idSeq = 0;
 let userChangedTheme = false;
 let selectedCanvasId = null;
 let vscodeHydration = null;
+const restoredBuilderState = vscode?.getState() || {};
+
+function saveBuilderState() {
+  if (!vscode) return;
+  const compact = item => ({
+    id: item.id,
+    name: item.snippet.name,
+    text: item.text,
+    isSlideGroup: item.isSlideGroup,
+    items: item.items?.map(compact),
+    children: item.children && Object.fromEntries(Object.entries(item.children).map(([key, list]) => [key, list.map(compact)])),
+  });
+  vscode.setState({
+    items: canvasItems.map(compact), idSeq, selectedCanvasId, userChangedTheme,
+    theme: document.getElementById('docThemeSelect').value, activeTab, scale,
+  });
+}
+
+function restoreBuilderItems(items) {
+  if (!Array.isArray(items)) return [];
+  return items.flatMap(item => {
+    const snippet = SNIPPETS.find(candidate => candidate.name === item.name);
+    if (!snippet) return [];
+    return [{
+      id: item.id, snippet, text: item.text || '', isSlideGroup: item.isSlideGroup,
+      ...(item.items && { items: restoreBuilderItems(item.items) }),
+      ...(item.children && { children: Object.fromEntries(Object.entries(item.children).map(([key, list]) => [key, restoreBuilderItems(list)])) }),
+    }];
+  });
+}
 
 // ── DOM ──
 const paletteBody   = document.getElementById('paletteBody');
@@ -444,6 +474,7 @@ function updateZoom() {
     inner.style.transformOrigin = '0 0';
     inner.style.width = `${100 / scale}%`;
   }
+  saveBuilderState();
 }
 btnZoomIn.addEventListener('click', () => { scale = Math.min(2.0, scale + 0.1); updateZoom(); });
 btnZoomOut.addEventListener('click', () => { scale = Math.max(0.3, scale - 0.1); updateZoom(); });
@@ -629,6 +660,7 @@ function syncCanvasSelectionDom({ focus = false, announce = false } = {}) {
 function setSelectedCanvasItem(id, options = {}) {
   selectedCanvasId = id;
   syncCanvasSelectionDom(options);
+  saveBuilderState();
 }
 
 function toggleEditorById(id) {
@@ -1280,6 +1312,7 @@ function buildMd() {
 let activeTab = 'rendered';
 
 function updatePreview() {
+  saveBuilderState();
   const md = canvasItems.length ? buildMd() : '';
 
   if (!md) {
@@ -1396,6 +1429,7 @@ document.querySelectorAll('.preview-tab').forEach(btn => {
     previewMd.hidden     = activeTab !== 'md';
     previewFrame.hidden  = activeTab !== 'rendered';
     syncPreviewAdvanced();
+    saveBuilderState();
     
     // 마크다운 탭으로 이동 시 Ctrl+A 편의성을 위해 포커스 처리
     if (activeTab === 'md') {
@@ -1532,6 +1566,17 @@ function showToast(msg) {
 loadPanelState();
 applyPanelState();
 buildPalette();
+canvasItems = restoreBuilderItems(restoredBuilderState.items);
+idSeq = Math.max(Number(restoredBuilderState.idSeq) || 0, ...canvasItems.map(item => item.id));
+selectedCanvasId = restoredBuilderState.selectedCanvasId || null;
+userChangedTheme = Boolean(restoredBuilderState.userChangedTheme);
+if (userChangedTheme && restoredBuilderState.theme) document.getElementById('docThemeSelect').value = restoredBuilderState.theme;
+activeTab = restoredBuilderState.activeTab === 'md' ? 'md' : 'rendered';
+scale = Number(restoredBuilderState.scale) || 1;
+document.querySelectorAll('.preview-tab').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === activeTab));
+previewMd.hidden = activeTab !== 'md';
+previewFrame.hidden = activeTab !== 'rendered';
+syncPreviewAdvanced();
 render();
 </script>
 </body>

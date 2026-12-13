@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import * as path from 'node:path';
 import {
-  MarkdownFileBrowserProvider,
+  type MarkdownFileBrowserProvider,
   type FileBrowserFilterMode,
   type FileBrowserHiddenItem,
   type FileBrowserSortOrder,
@@ -89,19 +89,42 @@ export function registerMarkdownFileBrowser(
   context: vscode.ExtensionContext,
   options: RegisterMarkdownFileBrowserOptions,
 ): MarkdownFileBrowserController {
-  const provider = new MarkdownFileBrowserProvider(context);
-  const treeView = vscode.window.createTreeView('markdownAgentDocsFileBrowser', {
-    treeDataProvider: provider,
+  // Register the view immediately, but keep the workspace index and its dependencies cold.
+  let loaded: MarkdownFileBrowserProvider | undefined;
+  const changed = new vscode.EventEmitter<MarkdownFileItem | undefined | null>();
+  function getProvider(): MarkdownFileBrowserProvider {
+    if (!loaded) {
+      const { MarkdownFileBrowserProvider: Provider } = require('../providers/markdownFileTreeProvider.js') as typeof import('../providers/markdownFileTreeProvider.js');
+      const provider = loaded = new Provider(context);
+      context.subscriptions.push(provider.onDidChangeTreeData((item) => {
+        updateDescription(treeView, provider);
+        changed.fire(item);
+      }));
+      updateDescription(treeView, provider);
+    }
+    return loaded;
+  }
+  const treeView = vscode.window.createTreeView<MarkdownFileItem>('markdownAgentDocsFileBrowser', {
+    treeDataProvider: {
+      onDidChangeTreeData: changed.event,
+      getTreeItem: (item) => item,
+      getChildren: (item) => getProvider().getChildren(item),
+      getParent: (item) => getProvider().getParent(item),
+    },
     showCollapseAll: true,
   });
-  context.subscriptions.push(treeView);
-  updateDescription(treeView, provider);
-  registerFolderFocusCommands(context, provider, {
-    onDidChangeFocus: () => updateDescription(treeView, provider),
+  context.subscriptions.push(treeView, changed, treeView.onDidChangeVisibility(({ visible }) => {
+    if (visible) getProvider().setViewVisible(true);
+    else loaded?.setViewVisible(false);
+  }));
+  if (treeView.visible) getProvider().setViewVisible(true);
+  registerFolderFocusCommands(context, getProvider, {
+    onDidChangeFocus: () => updateDescription(treeView, getProvider()),
   });
 
   context.subscriptions.push(
     vscode.commands.registerCommand('markdownAgentDocsFileBrowser.refresh', async () => {
+      const provider = getProvider();
       await provider.refresh();
       updateDescription(treeView, provider);
     }),
@@ -109,6 +132,7 @@ export function registerMarkdownFileBrowser(
 
   context.subscriptions.push(
     vscode.commands.registerCommand('markdownAgentDocsFileBrowser.sort', async () => {
+      const provider = getProvider();
       const language = readAgentDocsLanguage();
       const currentOrder = provider.getSortOrder();
       const picked = await vscode.window.showQuickPick(
@@ -118,7 +142,7 @@ export function registerMarkdownFileBrowser(
             ? `${pickLocalized(language, { en: 'Current', ko: '현재' })} | ${item.description ?? ''}`
             : item.description,
         })),
-        { placeHolder: 'Markdown file sort...', matchOnDescription: true },
+        { placeHolder: pickLocalized(language, { en: 'Sort files by…', ko: '파일 정렬 기준 선택' }), matchOnDescription: true },
       );
       if (!picked) return;
       await provider.setSortOrder(picked.order);
@@ -128,6 +152,7 @@ export function registerMarkdownFileBrowser(
 
   context.subscriptions.push(
     vscode.commands.registerCommand('markdownAgentDocsFileBrowser.filter', async () => {
+      const provider = getProvider();
       const language = readAgentDocsLanguage();
       const currentMode = provider.getFilterMode();
       const picked = await vscode.window.showQuickPick(
@@ -137,7 +162,7 @@ export function registerMarkdownFileBrowser(
             ? `${pickLocalized(language, { en: 'Current', ko: '현재' })} | ${item.description ?? ''}`
             : item.description,
         })),
-        { placeHolder: 'Markdown file filter...', matchOnDescription: true },
+        { placeHolder: pickLocalized(language, { en: 'Filter files by…', ko: '표시할 파일 선택' }), matchOnDescription: true },
       );
       if (!picked) return;
       await provider.setFilterMode(picked.mode);
@@ -147,12 +172,14 @@ export function registerMarkdownFileBrowser(
 
   context.subscriptions.push(
     vscode.commands.registerCommand('markdownAgentDocsFileBrowser.configureExtensions', async () => {
+      const provider = getProvider();
       await configureExtraExtensions(provider, treeView);
     }),
   );
 
   context.subscriptions.push(
     vscode.commands.registerCommand('markdownAgentDocsFileBrowser.pinToTop', async (commandArg?: unknown) => {
+      const provider = getProvider();
       const uri = getResourceUri(commandArg) ?? (await options.resolveMarkdownUri(commandArg));
       if (!uri) return;
       await provider.pinFile(uri);
@@ -161,6 +188,7 @@ export function registerMarkdownFileBrowser(
 
   context.subscriptions.push(
     vscode.commands.registerCommand('markdownAgentDocsFileBrowser.unpin', async (commandArg?: unknown) => {
+      const provider = getProvider();
       const uri = getResourceUri(commandArg) ?? (await options.resolveMarkdownUri(commandArg));
       if (!uri) return;
       await provider.unpinFile(uri);
@@ -169,6 +197,7 @@ export function registerMarkdownFileBrowser(
 
   context.subscriptions.push(
     vscode.commands.registerCommand('markdownAgentDocsFileBrowser.openInEditor', async (commandArg?: unknown) => {
+      const provider = getProvider();
       const uri = getResourceUri(commandArg) ?? (await pickBrowserFile(provider));
       if (!uri) return;
       await options.openInEditor(uri);
@@ -224,6 +253,7 @@ export function registerMarkdownFileBrowser(
 
   context.subscriptions.push(
     vscode.commands.registerCommand('markdownAgentDocsFileBrowser.hideItem', async (commandArg?: unknown) => {
+      const provider = getProvider();
       const uri = getResourceUri(commandArg) ?? (await options.resolveMarkdownUri(commandArg));
       if (!uri) return;
       await provider.hideItem(uri);
@@ -236,7 +266,58 @@ export function registerMarkdownFileBrowser(
   );
 
   context.subscriptions.push(
+    vscode.commands.registerCommand('markdownAgentDocsFileBrowser.addToSourceIgnore', async (commandArg?: unknown) => {
+      const provider = getProvider();
+      const uri = getResourceUri(commandArg) ?? treeView.selection[0]?.resourceUri ?? null;
+      const language = readAgentDocsLanguage();
+      if (!uri) {
+        void vscode.window.showWarningMessage(
+          pickLocalized(language, { en: 'Select a folder in Agent Docs File Browser first.', ko: '먼저 Agent Docs File Browser에서 폴더를 선택하세요.' }),
+        );
+        return;
+      }
+      const workspaceFolder = vscode.workspace.getWorkspaceFolder(uri);
+      if (!workspaceFolder || sameFsPath(uri.fsPath, workspaceFolder.uri.fsPath)) {
+        void vscode.window.showWarningMessage(
+          pickLocalized(language, { en: 'Only a workspace subfolder can be added to .mpsignore.', ko: '워크스페이스 하위 폴더만 .mpsignore에 추가할 수 있습니다.' }),
+        );
+        return;
+      }
+      try {
+        const stat = await vscode.workspace.fs.stat(uri);
+        if (!(stat.type & vscode.FileType.Directory)) {
+          void vscode.window.showWarningMessage(
+            pickLocalized(language, { en: 'Only folders can be added to .mpsignore from this menu.', ko: '이 메뉴에서는 폴더만 .mpsignore에 추가할 수 있습니다.' }),
+          );
+          return;
+        }
+        const relativePath = vscode.workspace.asRelativePath(uri, false).replace(/\\/g, '/').replace(/\/+$/, '');
+        const pattern = `${relativePath}/**`;
+        const { appendSourceIgnorePattern } = await import('../utils/sourceIgnore.js');
+        const added = await appendSourceIgnorePattern(workspaceFolder, pattern);
+        await provider.refresh();
+        updateDescription(treeView, provider);
+        await vscode.commands.executeCommand('markdownAgentDocs.updateSourceGraph');
+        void vscode.window.showInformationMessage(
+          pickLocalized(language, {
+            en: added ? `Added to .mpsignore and refreshed Source Graph: ${pattern}` : `Already in .mpsignore; refreshed Source Graph: ${pattern}`,
+            ko: added ? `.mpsignore에 추가하고 Source Graph를 갱신했습니다: ${pattern}` : `.mpsignore에 이미 있어 Source Graph를 갱신했습니다: ${pattern}`,
+          }),
+        );
+      } catch (error) {
+        void vscode.window.showErrorMessage(
+          pickLocalized(language, {
+            en: `Could not update .mpsignore: ${error instanceof Error ? error.message : String(error)}`,
+            ko: `.mpsignore를 갱신하지 못했습니다: ${error instanceof Error ? error.message : String(error)}`,
+          }),
+        );
+      }
+    }),
+  );
+
+  context.subscriptions.push(
     vscode.commands.registerCommand('markdownAgentDocsFileBrowser.delete', async (commandArg?: unknown) => {
+      const provider = getProvider();
       const uri = getResourceUri(commandArg) ?? treeView.selection[0]?.resourceUri ?? null;
       if (!uri) {
         const language = readAgentDocsLanguage();
@@ -251,12 +332,14 @@ export function registerMarkdownFileBrowser(
 
   context.subscriptions.push(
     vscode.commands.registerCommand('markdownAgentDocsFileBrowser.manageHidden', async () => {
+      const provider = getProvider();
       await manageHiddenItems(provider, treeView);
     }),
   );
 
   context.subscriptions.push(
     vscode.commands.registerCommand('markdownAgentDocsFileBrowser.search', async () => {
+      const provider = getProvider();
       const picked = await pickBrowserFile(provider);
       if (!picked) return;
       if (isPreviewableFileUri(picked)) {
@@ -271,7 +354,7 @@ export function registerMarkdownFileBrowser(
 
   return {
     recordRecent(resourceUri) {
-      void provider.recordRecentFile(resourceUri);
+      void getProvider().recordRecentFile(resourceUri);
     },
     reveal(resourceUri) {
       revealInTree(treeView, resourceUri);
@@ -475,31 +558,14 @@ async function configureExtraExtensions(
 }
 
 async function pickBrowserFile(provider: MarkdownFileBrowserProvider): Promise<vscode.Uri | null> {
-  const uris = await provider.findVisibleFiles();
-  const folders = vscode.workspace.workspaceFolders;
-  const items = uris
-    .map((uri) => {
-      const rel = folders?.length ? vscode.workspace.asRelativePath(uri, folders.length > 1) : uri.fsPath;
-      return {
-        label: path.basename(uri.fsPath),
-        description: path.dirname(rel),
-        detail: isPreviewableFileUri(uri) ? 'Open in Viewer' : 'Open in Editor',
-        uri,
-      };
-    })
-    .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
-
-  const picked = await vscode.window.showQuickPick(items, {
-    placeHolder: `Search Agent Docs files (${provider.getExtensionDescription()})...`,
-    matchOnDescription: true,
-    matchOnDetail: true,
-  });
-  return picked?.uri ?? null;
+  const { searchFiles } = await import('./fileSearch.js');
+  return searchFiles(provider);
 }
 
 function revealInTree(treeView: vscode.TreeView<MarkdownFileItem>, uri: vscode.Uri): void {
   try {
-    void treeView.reveal(new MarkdownFileItem(uri, false), { select: true, focus: false });
+    if (!treeView.visible) return;
+    void Promise.resolve(treeView.reveal(new MarkdownFileItem(uri, false), { select: true, focus: false })).catch(() => undefined);
   } catch {
     // File may be outside the current tree view.
   }

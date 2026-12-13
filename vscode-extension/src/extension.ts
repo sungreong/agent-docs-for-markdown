@@ -1,10 +1,11 @@
+import { readAgentDocsLanguage } from './utils/localization.js';
 import * as vscode from 'vscode';
 import * as cp from 'node:child_process';
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { registerSourceGraphCommands } from './commands/sourceGraph.js';
+import { registerSourceGraphCommands } from './commands/sourceGraphRegistration.js';
 import {
   type MarkdownFileBrowserController,
   registerMarkdownFileBrowser,
@@ -94,10 +95,12 @@ type InjectPreviewEnhancementsFn = (
     preferredViewMode: ExtensionConfig['preferredViewMode'];
     appearance: AppearanceOptions;
     outlineCollapsed: boolean;
+    language: string;
   },
 ) => string;
 
 const sessions = new Map<string, PreviewSession>();
+const pendingSaves = new Map<string, Promise<void>>();
 const renderQueue = new Map<string, Promise<void>>();
 const parserCache = new Map<string, ParseMarkdownDocumentFn>();
 let templateBuilderCommandPromise: Promise<TemplateBuilderCommandFn> | null = null;
@@ -127,6 +130,16 @@ const dynamicImportModule = new Function('modulePath', 'return import(modulePath
 export function activate(context: vscode.ExtensionContext) {
   extensionInstallPath = context.extensionPath;
   extensionContextRef = context;
+  context.subscriptions.push(
+    vscode.commands.registerCommand('markdownAgentDocs.openSettings', async () => {
+      const { showSettings } = await import('./commands/settings.js');
+      await showSettings();
+    }),
+    vscode.commands.registerCommand('markdownAgentDocs.findInPreview', async () => {
+      const session = [...sessions.values()].find(s => s.panel.active);
+      if (session) await session.panel.webview.postMessage({ type: 'mps-find' });
+    }),
+  );
   void updateAutoOnSaveContext();
   context.subscriptions.push(
     vscode.window.registerUriHandler({
@@ -212,6 +225,7 @@ export function activate(context: vscode.ExtensionContext) {
 
   context.subscriptions.push(
     vscode.workspace.onDidSaveTextDocument((document) => {
+      if (!sessions.has(document.uri.toString())) return;
       const config = readConfig();
       if (!config.autoOnSave) return;
       if (isMarkdownFile(document)) {
@@ -762,10 +776,17 @@ async function ensureSaved(document: vscode.TextDocument): Promise<boolean> {
 
 function queuePreview(document: vscode.TextDocument, reason: PreviewReason): Promise<void> {
   const key = document.uri.toString();
+  if (reason === 'save') {
+    if (!sessions.has(key)) return Promise.resolve();
+    const pending = pendingSaves.get(key);
+    if (pending) return pending;
+  }
   const previous = renderQueue.get(key) ?? Promise.resolve();
   const next = previous
     .catch(() => undefined)
     .then(async () => {
+      // While this render runs, retain only one follow-up save for this file.
+      if (reason === 'save') pendingSaves.delete(key);
       await previewDocument(document, reason);
     })
     .finally(() => {
@@ -773,6 +794,7 @@ function queuePreview(document: vscode.TextDocument, reason: PreviewReason): Pro
         renderQueue.delete(key);
       }
     });
+  if (reason === 'save') pendingSaves.set(key, next);
   renderQueue.set(key, next);
   return next;
 }
@@ -788,8 +810,9 @@ async function previewDocument(document: vscode.TextDocument, reason: PreviewRea
   }
   const syncTargetSectionId = reason === 'save' ? await resolveCursorSectionIdForSave(document) : null;
 
+  if (reason === 'save' && !sessions.has(key)) return;
   const session = ensureSessionForUri(document.uri, reason !== 'save');
-  if (!safeSetPanelStatus(session, `Rendering (${reason})...`)) return;
+  if (reason !== 'save' && !safeSetPanelStatus(session, `Rendering (${reason})...`)) return;
 
   try {
     const renderOutput = await runCliRenderer(document);
@@ -815,6 +838,7 @@ async function previewDocument(document: vscode.TextDocument, reason: PreviewRea
       rewriteLocalFileUris(renderOutput.html, session.panel.webview),
       {
         preferredViewMode: config.preferredViewMode,
+        language: readAgentDocsLanguage(),
         outlineCollapsed: session.outlineCollapsed,
         appearance: loadAppearanceState(),
       },
@@ -875,6 +899,7 @@ async function previewHtmlFile(uri: vscode.Uri, reveal: boolean): Promise<void> 
       rewriteLocalFileUris(htmlDocument, session.panel.webview),
       {
         preferredViewMode: config.preferredViewMode,
+        language: readAgentDocsLanguage(),
         outlineCollapsed: session.outlineCollapsed,
         appearance: loadAppearanceState(),
       },

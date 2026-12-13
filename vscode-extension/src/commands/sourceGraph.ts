@@ -3,7 +3,6 @@ import * as cp from 'node:child_process';
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { getUriFromCommandArg, isMarkdownFileUri } from '../utils/markdownFiles.js';
 import { MPS_IGNORE_FILE, MPS_IGNORE_FILES, isSourceIgnoredUri } from '../utils/sourceIgnore.js';
 
@@ -74,17 +73,9 @@ interface SourceGraphSearchRow extends SourceGraphDocument {
   score: number;
 }
 
-interface SourceGraphSqliteModule {
-  readSourceGraphWebviewSqlite: (dbPath: string) => Promise<SourceGraphDb>;
-  searchSourceGraphSqlite: (
-    dbPath: string,
-    query: string,
-    options: { mode: 'body' | 'file'; limit: number },
-  ) => Promise<SourceGraphSearchRow[]>;
-}
-
 interface SourceGraphWebviewMessage {
   type?: unknown;
+  state?: unknown;
   path?: unknown;
   href?: unknown;
   query?: unknown;
@@ -167,22 +158,23 @@ let sourceGraphAuditWorkspaceFolder: vscode.WorkspaceFolder | null = null;
 let sourceGraphLatestAudit: SourceGraphAuditResult | null = null;
 let sourceGraphRenderGeneration = 0;
 let sourceGraphCurrentInitialFocusPath = '';
+let sourceGraphRenderedDbRevision: string | null = null;
+let sourceGraphSleeping = false;
+let sourceGraphSavedState: Record<string, unknown> | null = null;
 let refreshTimer: ReturnType<typeof setTimeout> | null = null;
 let openRefreshTimer: ReturnType<typeof setTimeout> | null = null;
-let sourceGraphSqliteModulePromise: Promise<SourceGraphSqliteModule> | null = null;
-const sourceGraphDbCache = new Map<string, { mtimeMs: number; size: number; db: SourceGraphDb }>();
+let sourceGraphIdleTimer: ReturnType<typeof setTimeout> | null = null;
+let graphWatcherDisposables: vscode.Disposable[] = [];
+let graphWatcherWorkspaceFolder: vscode.WorkspaceFolder | null = null;
+let sourceGraphDbCache: { path: string; mtimeMs: number; size: number; db: SourceGraphDb } | null = null;
+let sourceGraphDbCacheTimer: ReturnType<typeof setTimeout> | null = null;
+const visibleGraphReads = new Set<AbortController>();
 const OPEN_REFRESH_DELAY_MS = 1200;
-const OPEN_REFRESH_COOLDOWN_MS = 45_000;
-export function registerSourceGraphCommands(context: vscode.ExtensionContext): void {
-  context.subscriptions.push(
-    vscode.window.registerWebviewViewProvider(
-      'markdownAgentDocsSourceGraphLauncher',
-      {
-        resolveWebviewView(webviewView) {
-          sourceGraphLauncherWebview = webviewView.webview;
-          renderSourceGraphLauncherView(webviewView);
-          void refreshSourceGraphLauncherStatus(webviewView.webview);
-          webviewView.webview.onDidReceiveMessage((message: SourceGraphWebviewMessage) => {
+export function resolveSourceGraphLauncher(context: vscode.ExtensionContext, webviewView: vscode.WebviewView): void {
+  sourceGraphLauncherWebview = webviewView.webview;
+  renderSourceGraphLauncherView(webviewView);
+  void refreshSourceGraphLauncherStatus(webviewView.webview);
+  webviewView.webview.onDidReceiveMessage((message: SourceGraphWebviewMessage) => {
             if (!message || typeof message !== 'object') return;
             if (message.type === 'openGraph') void vscode.commands.executeCommand('markdownAgentDocs.openSourceGraph');
             if (message.type === 'initializeGraphGuided') void runGuidedSourceGraphSetup(context, webviewView.webview);
@@ -206,45 +198,78 @@ export function registerSourceGraphCommands(context: vscode.ExtensionContext): v
               void openLauncherGraphPath(message.path, true);
             }
             if (message.type === 'editIgnore') void vscode.commands.executeCommand('markdownAgentDocs.openSourceIgnoreFile');
-          });
-        },
-      },
-      { webviewOptions: { retainContextWhenHidden: true } },
-    ),
-    registerSourceGraphCommand('markdownAgentDocs.openSourceGraph', async () => {
-      await openSourceGraphPanel(context);
-    }),
-    registerSourceGraphCommand('markdownAgentDocs.focusSourceGraph', async (commandArg?: unknown) => {
-      await focusSourceGraphFile(context, commandArg);
-    }),
-    registerSourceGraphCommand('markdownAgentDocs.initializeSourceGraphWorkspace', async () => {
-      const workspaceFolder = await pickWorkspaceFolder();
-      if (!workspaceFolder) return;
-      await updateSourceGraphIndex(context, workspaceFolder);
-      void refreshSourceGraphLauncherStatus(sourceGraphLauncherWebview);
-      void vscode.window.showInformationMessage(`Agent Docs source graph initialized: ${getDbPath(workspaceFolder)}`);
-    }),
-    registerSourceGraphCommand('markdownAgentDocs.updateSourceGraph', async () => {
-      const workspaceFolder = await pickWorkspaceFolder();
-      if (!workspaceFolder) return;
-      await updateSourceGraphIndex(context, workspaceFolder);
-      void refreshSourceGraphLauncherStatus(sourceGraphLauncherWebview);
-      void vscode.window.showInformationMessage(`Agent Docs source graph updated: ${getDbPath(workspaceFolder)}`);
-    }),
-    registerSourceGraphCommand('markdownAgentDocs.searchSourceGraph', async () => {
-      await searchSourceGraph(context);
-    }),
-    registerSourceGraphCommand('markdownAgentDocs.openSourceGraphAudit', async () => {
-      await openSourceGraphAuditManager(context);
-    }),
-    registerSourceGraphCommand('markdownAgentDocs.openSourceIgnoreFile', async () => {
-      await openSourceIgnoreFile();
-    }),
-  );
+  });
+}
 
-  const watcher = vscode.workspace.createFileSystemWatcher('**/*.{md,mdx,markdown,mdown,mkd,mkdn}');
-  const ignoreWatchers = MPS_IGNORE_FILES.map((ignoreFile) => vscode.workspace.createFileSystemWatcher(`**/${ignoreFile}`));
-  context.subscriptions.push(
+export async function runSourceGraphAction(context: vscode.ExtensionContext, command: string, commandArg?: unknown): Promise<void> {
+  try {
+    if (command === 'markdownAgentDocs.openSourceGraph') return await openSourceGraphPanel(context);
+    if (command === 'markdownAgentDocs.focusSourceGraph') return await focusSourceGraphFile(context, commandArg);
+    if (command === 'markdownAgentDocs.initializeSourceGraphWorkspace' || command === 'markdownAgentDocs.updateSourceGraph') {
+      const workspaceFolder = await pickWorkspaceFolder();
+      if (!workspaceFolder) return;
+      await runSourceGraphIndexUpdate(context, workspaceFolder);
+      void refreshSourceGraphLauncherStatus(sourceGraphLauncherWebview);
+      const verb = command === 'markdownAgentDocs.initializeSourceGraphWorkspace' ? 'initialized' : 'updated';
+      void vscode.window.showInformationMessage(`Agent Docs source graph ${verb}: ${getDbPath(workspaceFolder)}`);
+      return;
+    }
+    if (command === 'markdownAgentDocs.searchSourceGraph') return await searchSourceGraph(context);
+    if (command === 'markdownAgentDocs.openSourceGraphAudit') return await openSourceGraphAuditManager(context);
+    if (command === 'markdownAgentDocs.openSourceIgnoreFile') return await openSourceIgnoreFile();
+  } catch (error) {
+    await showSourceGraphError(command, error);
+  }
+}
+
+export function disposeSourceGraphResources(): void {
+  cancelVisibleGraphReads();
+  deactivateSourceGraphWatchers();
+  clearSourceGraphIdleTimer();
+  clearSourceGraphDbCache();
+}
+
+function clearSourceGraphIdleTimer(): void {
+  if (sourceGraphIdleTimer) clearTimeout(sourceGraphIdleTimer);
+  sourceGraphIdleTimer = null;
+}
+
+function resetSourceGraphIdleTimer(): void {
+  clearSourceGraphIdleTimer();
+  if (!sourceGraphPanel?.visible || sourceGraphSleeping) return;
+  const configured = vscode.workspace.getConfiguration('markdownAgentDocs').get<number>('sourceGraphIdleMinutes', 5);
+  const minutes = Number(configured);
+  if (!Number.isFinite(minutes) || minutes <= 0) return;
+  sourceGraphIdleTimer = setTimeout(releaseIdleSourceGraph, Math.max(0.1, minutes) * 60_000);
+}
+
+function releaseIdleSourceGraph(): void {
+  if (!sourceGraphPanel?.visible) return;
+  const action = vscode.workspace.getConfiguration('markdownAgentDocs').get<string>('sourceGraphIdleAction', 'close');
+  if (action === 'pause') sleepSourceGraph();
+  else sourceGraphPanel.dispose();
+}
+
+function sleepSourceGraph(): void {
+  clearSourceGraphIdleTimer();
+  if (!sourceGraphPanel?.visible || sourceGraphSleeping) return;
+  sourceGraphSleeping = true;
+  sourceGraphRenderGeneration += 1;
+  cancelVisibleGraphReads();
+  if (openRefreshTimer) clearTimeout(openRefreshTimer);
+  openRefreshTimer = null;
+  deactivateSourceGraphWatchers();
+  clearSourceGraphDbCache();
+  sourceGraphPanel.webview.html = renderSourceGraphSleepingHtml();
+}
+
+function activateSourceGraphWatchers(context: vscode.ExtensionContext, workspaceFolder: vscode.WorkspaceFolder): void {
+  if (graphWatcherDisposables.length && graphWatcherWorkspaceFolder && sameWorkspaceFolder(graphWatcherWorkspaceFolder, workspaceFolder)) return;
+  deactivateSourceGraphWatchers();
+  graphWatcherWorkspaceFolder = workspaceFolder;
+  const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(workspaceFolder, '**/*.{md,mdx,markdown,mdown,mkd,mkdn}'));
+  const ignoreWatchers = MPS_IGNORE_FILES.map((ignoreFile) => vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(workspaceFolder, ignoreFile)));
+  graphWatcherDisposables = [
     watcher,
     watcher.onDidCreate((uri) => scheduleWorkspaceGraphRefresh(context, uri, 'file')),
     watcher.onDidChange((uri) => scheduleWorkspaceGraphRefresh(context, uri, 'file')),
@@ -255,7 +280,15 @@ export function registerSourceGraphCommands(context: vscode.ExtensionContext): v
       ignoreWatcher.onDidChange((uri) => scheduleWorkspaceGraphRefresh(context, uri, 'full', true)),
       ignoreWatcher.onDidDelete((uri) => scheduleWorkspaceGraphRefresh(context, uri, 'full', true)),
     ]),
-  );
+  ];
+}
+
+function deactivateSourceGraphWatchers(): void {
+  if (refreshTimer) clearTimeout(refreshTimer);
+  refreshTimer = null;
+  for (const disposable of graphWatcherDisposables) disposable.dispose();
+  graphWatcherDisposables = [];
+  graphWatcherWorkspaceFolder = null;
 }
 
 function renderSourceGraphLauncherView(webviewView: vscode.WebviewView): void {
@@ -443,7 +476,12 @@ function renderSourceGraphLauncherView(webviewView: vscode.WebviewView): void {
     }
     function renderAudit(message) {
       const audit = message.audit || null;
-      lastAudit = audit;
+      lastAudit = audit ? {
+        summary: audit.summary,
+        ignore: {
+          recommendations: (audit.ignore?.recommendations || []).map((item) => ({ status: item.status })),
+        },
+      } : null;
       openAuditPanel();
       if (message.error) {
         auditMeta.textContent = 'Audit failed. Check Source Graph status and try again.';
@@ -779,7 +817,7 @@ async function runGuidedSourceGraphSetup(
       return;
     }
     await ensureSourceWorkspaceFiles(workspaceFolder);
-    await updateSourceGraphIndex(context, workspaceFolder);
+    await runSourceGraphIndexUpdate(context, workspaceFolder);
     const ignorePath = await ensureSourceWorkspaceFiles(workspaceFolder);
     const document = await vscode.workspace.openTextDocument(vscode.Uri.file(ignorePath));
     await vscode.window.showTextDocument(document, { preview: false, preserveFocus: true });
@@ -848,13 +886,17 @@ function ensureSourceGraphAuditPanel(
       vscode.ViewColumn.Beside,
       {
         enableScripts: true,
-        retainContextWhenHidden: true,
+        retainContextWhenHidden: false,
         localResourceRoots: [workspaceFolder.uri],
       },
     );
     sourceGraphAuditPanel.onDidDispose(() => {
       sourceGraphAuditPanel = null;
       sourceGraphAuditWorkspaceFolder = null;
+      sourceGraphLatestAudit = null;
+    });
+    sourceGraphAuditPanel.onDidChangeViewState((event) => {
+      if (!event.webviewPanel.visible) sourceGraphLatestAudit = null;
     });
     sourceGraphAuditPanel.webview.onDidReceiveMessage((message: SourceGraphWebviewMessage) => {
       if (!message || typeof message !== 'object') return;
@@ -968,19 +1010,13 @@ async function openLauncherGraphPath(relativePath: string, inEditor: boolean): P
   else await openGraphPathInViewer(workspaceFolder, relativePath);
 }
 
-function registerSourceGraphCommand(command: string, handler: (...args: unknown[]) => Promise<void>): vscode.Disposable {
-  return vscode.commands.registerCommand(command, async (...args: unknown[]) => {
-    try {
-      await handler(...args);
-    } catch (error) {
-      await showSourceGraphError(command, error);
-    }
-  });
-}
-
 async function openSourceGraphPanel(context: vscode.ExtensionContext, options: OpenSourceGraphOptions = {}): Promise<void> {
   const workspaceFolder = options.workspaceFolder ?? await pickWorkspaceFolder();
   if (!workspaceFolder) return;
+  sourceGraphSleeping = false;
+  if (!sourceGraphWorkspaceFolder || !sameWorkspaceFolder(sourceGraphWorkspaceFolder, workspaceFolder)) {
+    sourceGraphRenderedDbRevision = null;
+  }
   const initialFocusPath = normalizeInitialSourceGraphFocusPath(options.initialFocusPath);
   sourceGraphCurrentInitialFocusPath = initialFocusPath;
   sourceGraphWorkspaceFolder = workspaceFolder;
@@ -994,11 +1030,16 @@ async function openSourceGraphPanel(context: vscode.ExtensionContext, options: O
       vscode.ViewColumn.Beside,
       {
         enableScripts: true,
-        retainContextWhenHidden: true,
+        retainContextWhenHidden: false,
         localResourceRoots: [workspaceFolder.uri],
       },
     );
     sourceGraphPanel.onDidDispose(() => {
+      sourceGraphRenderGeneration += 1;
+      cancelVisibleGraphReads();
+      clearSourceGraphIdleTimer();
+      sourceGraphSleeping = false;
+      deactivateSourceGraphWatchers();
       if (openRefreshTimer) {
         clearTimeout(openRefreshTimer);
         openRefreshTimer = null;
@@ -1006,10 +1047,55 @@ async function openSourceGraphPanel(context: vscode.ExtensionContext, options: O
       sourceGraphPanel = null;
       sourceGraphWorkspaceFolder = null;
       sourceGraphCurrentInitialFocusPath = '';
+      sourceGraphRenderedDbRevision = null;
+      clearSourceGraphDbCache();
+    });
+    sourceGraphPanel.onDidChangeViewState((event) => {
+      if (event.webviewPanel.visible) {
+        if (sourceGraphSleeping) {
+          if (sourceGraphWorkspaceFolder) void openSourceGraphPanel(context, { workspaceFolder: sourceGraphWorkspaceFolder, initialFocusPath: sourceGraphCurrentInitialFocusPath });
+          return;
+        }
+        if (sourceGraphWorkspaceFolder) activateSourceGraphWatchers(context, sourceGraphWorkspaceFolder);
+        resetSourceGraphIdleTimer();
+        if (sourceGraphWorkspaceFolder) {
+          scheduleOpenSourceGraphRefresh(
+            context,
+            sourceGraphWorkspaceFolder,
+            sourceGraphRenderGeneration,
+            true,
+            sourceGraphCurrentInitialFocusPath,
+          );
+        }
+      }
+      else {
+        sourceGraphRenderGeneration += 1;
+        cancelVisibleGraphReads();
+        clearSourceGraphIdleTimer();
+        deactivateSourceGraphWatchers();
+        if (openRefreshTimer) clearTimeout(openRefreshTimer);
+        openRefreshTimer = null;
+        clearSourceGraphDbCache();
+      }
     });
     sourceGraphPanel.webview.onDidReceiveMessage((message: SourceGraphWebviewMessage) => {
       if (!message || typeof message !== 'object') return;
       const activeWorkspaceFolder = sourceGraphWorkspaceFolder || workspaceFolder;
+      if (message.type === 'graphActivity') {
+        resetSourceGraphIdleTimer();
+        return;
+      }
+      if (message.type === 'graphState' && message.state && typeof message.state === 'object') {
+        const nextState = message.state as Record<string, unknown>;
+        if (typeof nextState.root === 'string' &&
+          normalizeComparePath(nextState.root) === normalizeComparePath(activeWorkspaceFolder.uri.fsPath) &&
+          JSON.stringify(nextState).length < 10_000) sourceGraphSavedState = nextState;
+        return;
+      }
+      if (message.type === 'resumeGraph') {
+        void openSourceGraphPanel(context, { workspaceFolder: activeWorkspaceFolder, initialFocusPath: sourceGraphCurrentInitialFocusPath });
+        return;
+      }
       if (message.type === 'openPath' && typeof message.path === 'string') {
         void openGraphPathInViewer(activeWorkspaceFolder, message.path);
       }
@@ -1029,6 +1115,8 @@ async function openSourceGraphPanel(context: vscode.ExtensionContext, options: O
   } else {
     sourceGraphPanel.reveal(vscode.ViewColumn.Beside, false);
   }
+  activateSourceGraphWatchers(context, workspaceFolder);
+  resetSourceGraphIdleTimer();
   if (createdPanel) {
     sourceGraphPanel.webview.html = renderSourceGraphLoadingHtml(
       sourceGraphPanel.webview,
@@ -1038,13 +1126,17 @@ async function openSourceGraphPanel(context: vscode.ExtensionContext, options: O
   }
 
   let renderedCachedDb = false;
-  let cachedDb: SourceGraphDb | null = null;
   try {
-    const db = await readDb(context, workspaceFolder);
-    cachedDb = db;
+    const db = await readVisibleGraphDb(context, workspaceFolder);
+    if (!sourceGraphPanel?.visible || generation !== sourceGraphRenderGeneration) return;
     renderedCachedDb = true;
     sourceGraphPanel.webview.html = renderSourceGraphHtml(db, sourceGraphPanel.webview, initialFocusPath);
+    const revision = await getSourceGraphDbRevision(workspaceFolder);
+    if (!sourceGraphPanel?.visible || generation !== sourceGraphRenderGeneration) return;
+    sourceGraphRenderedDbRevision = revision;
+    resetSourceGraphIdleTimer();
   } catch {
+    if (!sourceGraphPanel?.visible || generation !== sourceGraphRenderGeneration) return;
     sourceGraphPanel.webview.html = renderSourceGraphLoadingHtml(
       sourceGraphPanel.webview,
       'Source Graph DB missing',
@@ -1052,7 +1144,7 @@ async function openSourceGraphPanel(context: vscode.ExtensionContext, options: O
     );
   }
 
-  scheduleOpenSourceGraphRefresh(context, workspaceFolder, generation, renderedCachedDb, cachedDb, initialFocusPath);
+  scheduleOpenSourceGraphRefresh(context, workspaceFolder, generation, renderedCachedDb, initialFocusPath);
 }
 
 async function focusSourceGraphFile(context: vscode.ExtensionContext, commandArg?: unknown): Promise<void> {
@@ -1075,9 +1167,9 @@ async function focusSourceGraphFile(context: vscode.ExtensionContext, commandArg
   }
 
   try {
-    await updateSourceGraphFile(context, workspaceFolder, uri);
+    await runSourceGraphFileUpdate(context, workspaceFolder, uri);
   } catch {
-    await updateSourceGraphIndex(context, workspaceFolder);
+    await runSourceGraphIndexUpdate(context, workspaceFolder);
   }
   await openSourceGraphPanel(context, { workspaceFolder, initialFocusPath });
 }
@@ -1087,17 +1179,21 @@ function scheduleOpenSourceGraphRefresh(
   workspaceFolder: vscode.WorkspaceFolder,
   generation: number,
   renderedCachedDb: boolean,
-  cachedDb: SourceGraphDb | null,
   initialFocusPath = '',
 ): void {
-  if (cachedDb && isFreshSourceGraphDb(cachedDb)) return;
   if (openRefreshTimer) clearTimeout(openRefreshTimer);
   openRefreshTimer = setTimeout(() => {
     openRefreshTimer = null;
-    void updateSourceGraphIndex(context, workspaceFolder)
-      .then((db) => {
-        if (!sourceGraphPanel || generation !== sourceGraphRenderGeneration) return;
+    if (!sourceGraphPanel?.visible || generation !== sourceGraphRenderGeneration) return;
+    void syncSourceGraphIndex(context, workspaceFolder)
+      .then(async (revision) => {
+        if (!sourceGraphPanel?.visible || sourceGraphSleeping || generation !== sourceGraphRenderGeneration) return;
+        if (renderedCachedDb && revision === sourceGraphRenderedDbRevision) return;
+        const db = await readVisibleGraphDb(context, workspaceFolder);
+        if (!sourceGraphPanel?.visible || generation !== sourceGraphRenderGeneration) return;
         sourceGraphPanel.webview.html = renderSourceGraphHtml(db, sourceGraphPanel.webview, initialFocusPath);
+        sourceGraphRenderedDbRevision = revision;
+        resetSourceGraphIdleTimer();
       })
       .catch((error) => {
         if (!sourceGraphPanel || generation !== sourceGraphRenderGeneration) return;
@@ -1111,11 +1207,6 @@ function scheduleOpenSourceGraphRefresh(
         void showSourceGraphError('openSourceGraph', error);
       });
   }, renderedCachedDb ? OPEN_REFRESH_DELAY_MS : 150);
-}
-
-function isFreshSourceGraphDb(db: SourceGraphDb): boolean {
-  const updatedAt = Date.parse(db.updatedAt || '');
-  return Number.isFinite(updatedAt) && Date.now() - updatedAt < OPEN_REFRESH_COOLDOWN_MS;
 }
 
 async function searchSourceGraph(context: vscode.ExtensionContext): Promise<void> {
@@ -1199,12 +1290,24 @@ async function searchDb(
   limit: number,
 ): Promise<SourceGraphSearchRow[]> {
   if (!query.trim()) return [];
-  const sqlite = await loadSourceGraphSqliteModule(context);
+  if (!sourceGraphPanel?.visible || sourceGraphSleeping || !sourceGraphWorkspaceFolder || !sameWorkspaceFolder(sourceGraphWorkspaceFolder, workspaceFolder)) {
+    const dbPath = getDbPath(workspaceFolder);
+    const before = await fs.stat(dbPath).catch(() => null);
+    const output = await spawnCapture(
+      readNodePath(),
+      [resolveSourceGraphScriptPath(context), 'search', '--root', workspaceFolder.uri.fsPath,
+        '--query', query, '--mode', mode, '--limit', String(limit), '--include-copies', '--freshness-ms', '0'],
+      workspaceFolder.uri.fsPath,
+    );
+    const after = await fs.stat(dbPath);
+    if (!before || before.mtimeMs !== after.mtimeMs || before.size !== after.size) clearSourceGraphDbCache();
+    return JSON.parse(output) as SourceGraphSearchRow[];
+  }
   try {
-    return await sqlite.searchSourceGraphSqlite(getDbPath(workspaceFolder), query, { mode, limit });
+    return await runSourceGraphQuery<SourceGraphSearchRow[]>(context, workspaceFolder, 'search', query, mode, limit);
   } catch {
-    await updateSourceGraphIndex(context, workspaceFolder);
-    return sqlite.searchSourceGraphSqlite(getDbPath(workspaceFolder), query, { mode, limit });
+    await runSourceGraphIndexUpdate(context, workspaceFolder);
+    return runSourceGraphQuery<SourceGraphSearchRow[]>(context, workspaceFolder, 'search', query, mode, limit);
   }
 }
 
@@ -1415,28 +1518,56 @@ async function updateSourceGraphIndex(
   context: vscode.ExtensionContext,
   workspaceFolder: vscode.WorkspaceFolder,
 ): Promise<SourceGraphDb> {
-  await ensureSourceWorkspaceFiles(workspaceFolder);
-  const scriptPath = resolveSourceGraphScriptPath(context);
-  await assertSourceGraphPreflight(scriptPath, workspaceFolder);
-  await spawnNodeScript(readNodePath(), [scriptPath, 'update', '--root', workspaceFolder.uri.fsPath, '--json'], workspaceFolder.uri.fsPath);
+  await runSourceGraphIndexUpdate(context, workspaceFolder);
   return readDb(context, workspaceFolder);
 }
 
-async function updateSourceGraphFile(
+async function runSourceGraphIndexUpdate(
+  context: vscode.ExtensionContext,
+  workspaceFolder: vscode.WorkspaceFolder,
+): Promise<void> {
+  await ensureSourceWorkspaceFiles(workspaceFolder);
+  const scriptPath = resolveSourceGraphScriptPath(context);
+  await assertSourceGraphPreflight(scriptPath, workspaceFolder);
+  await spawnNodeScript(readNodePath(), [scriptPath, 'update', '--root', workspaceFolder.uri.fsPath], workspaceFolder.uri.fsPath);
+  clearSourceGraphDbCache();
+}
+
+async function syncSourceGraphIndex(
+  context: vscode.ExtensionContext,
+  workspaceFolder: vscode.WorkspaceFolder,
+): Promise<string> {
+  const scriptPath = resolveSourceGraphScriptPath(context);
+  const dbPath = getDbPath(workspaceFolder);
+  const before = await fs.stat(dbPath).catch(() => null);
+  await assertSourceGraphPreflight(scriptPath, workspaceFolder);
+  await spawnNodeScript(readNodePath(), [scriptPath, 'sync', '--root', workspaceFolder.uri.fsPath], workspaceFolder.uri.fsPath);
+  const after = await fs.stat(dbPath);
+  const changed = !before || before.mtimeMs !== after.mtimeMs || before.size !== after.size;
+  if (changed) clearSourceGraphDbCache();
+  return `${after.mtimeMs}:${after.size}`;
+}
+
+async function getSourceGraphDbRevision(workspaceFolder: vscode.WorkspaceFolder): Promise<string> {
+  const stat = await fs.stat(getDbPath(workspaceFolder));
+  return `${stat.mtimeMs}:${stat.size}`;
+}
+
+async function runSourceGraphFileUpdate(
   context: vscode.ExtensionContext,
   workspaceFolder: vscode.WorkspaceFolder,
   uri: vscode.Uri,
-): Promise<SourceGraphDb> {
+): Promise<void> {
   await ensureSourceWorkspaceFiles(workspaceFolder);
   const scriptPath = resolveSourceGraphScriptPath(context);
   await assertSourceGraphPreflight(scriptPath, workspaceFolder);
   const relativePath = vscode.workspace.asRelativePath(uri, false).replace(/\\/g, '/');
   await spawnNodeScript(
     readNodePath(),
-    [scriptPath, 'update-file', '--root', workspaceFolder.uri.fsPath, '--path', relativePath, '--json'],
+    [scriptPath, 'update-file', '--root', workspaceFolder.uri.fsPath, '--path', relativePath],
     workspaceFolder.uri.fsPath,
   );
-  return readDb(context, workspaceFolder);
+  clearSourceGraphDbCache();
 }
 
 async function loadOrUpdateDb(
@@ -1450,43 +1581,63 @@ async function loadOrUpdateDb(
   }
 }
 
-async function readDb(context: vscode.ExtensionContext, workspaceFolder: vscode.WorkspaceFolder): Promise<SourceGraphDb> {
+async function readVisibleGraphDb(context: vscode.ExtensionContext, workspaceFolder: vscode.WorkspaceFolder): Promise<SourceGraphDb> {
+  const controller = new AbortController();
+  visibleGraphReads.add(controller);
+  try {
+    return await readDb(context, workspaceFolder, controller.signal);
+  } finally {
+    visibleGraphReads.delete(controller);
+  }
+}
+
+function cancelVisibleGraphReads(): void {
+  for (const controller of visibleGraphReads) controller.abort();
+  visibleGraphReads.clear();
+}
+
+async function readDb(context: vscode.ExtensionContext, workspaceFolder: vscode.WorkspaceFolder, signal?: AbortSignal): Promise<SourceGraphDb> {
   const dbPath = getDbPath(workspaceFolder);
   const cacheKey = normalizeSourceGraphCachePath(dbPath);
   const stat = await fs.stat(dbPath);
-  const cached = sourceGraphDbCache.get(cacheKey);
-  if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) return cached.db;
-  const sqlite = await loadSourceGraphSqliteModule(context);
-  const db = await sqlite.readSourceGraphWebviewSqlite(dbPath);
-  sourceGraphDbCache.set(cacheKey, { mtimeMs: stat.mtimeMs, size: stat.size, db });
-  trimSourceGraphDbCache();
+  const cached = sourceGraphDbCache;
+  if (cached?.path === cacheKey && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) return cached.db;
+  const db = await runSourceGraphQuery<SourceGraphDb>(context, workspaceFolder, 'read', '', 'body', 80, signal);
+  if (sourceGraphPanel?.visible && sourceGraphWorkspaceFolder && sameWorkspaceFolder(sourceGraphWorkspaceFolder, workspaceFolder)) {
+    clearSourceGraphDbCache();
+    sourceGraphDbCache = { path: cacheKey, mtimeMs: stat.mtimeMs, size: stat.size, db };
+    sourceGraphDbCacheTimer = setTimeout(clearSourceGraphDbCache, 30_000);
+  }
   return db;
+}
+
+function clearSourceGraphDbCache(): void {
+  if (sourceGraphDbCacheTimer) clearTimeout(sourceGraphDbCacheTimer);
+  sourceGraphDbCacheTimer = null;
+  sourceGraphDbCache = null;
 }
 
 function getDbPath(workspaceFolder: vscode.WorkspaceFolder): string {
   return path.join(workspaceFolder.uri.fsPath, DB_RELATIVE_PATH);
 }
 
-async function loadSourceGraphSqliteModule(context: vscode.ExtensionContext): Promise<SourceGraphSqliteModule> {
-  if (!sourceGraphSqliteModulePromise) {
-    const sqliteModulePath = path.join(context.extensionPath, 'public', 'core', 'source-graph-sqlite.js');
-    const dynamicImport = new Function('specifier', 'return import(specifier)') as (specifier: string) => Promise<SourceGraphSqliteModule>;
-    sourceGraphSqliteModulePromise = dynamicImport(pathToFileURL(sqliteModulePath).href);
-  }
-  return sourceGraphSqliteModulePromise;
+async function runSourceGraphQuery<T>(
+  context: vscode.ExtensionContext,
+  workspaceFolder: vscode.WorkspaceFolder,
+  action: 'read' | 'search',
+  query = '',
+  mode: 'body' | 'file' = 'body',
+  limit = 80,
+  signal?: AbortSignal,
+): Promise<T> {
+  const scriptPath = path.join(context.extensionPath, 'scripts', 'source-graph-query.mjs');
+  const output = await spawnCapture(readNodePath(), [scriptPath, action, getDbPath(workspaceFolder), query, mode, String(limit)], workspaceFolder.uri.fsPath, signal);
+  return JSON.parse(output) as T;
 }
 
 function normalizeSourceGraphCachePath(value: string): string {
   const resolved = path.resolve(value);
   return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
-}
-
-function trimSourceGraphDbCache(): void {
-  while (sourceGraphDbCache.size > 3) {
-    const oldest = sourceGraphDbCache.keys().next().value;
-    if (!oldest) return;
-    sourceGraphDbCache.delete(oldest);
-  }
 }
 
 function resolveSourceGraphScriptPath(context: vscode.ExtensionContext): string {
@@ -1672,9 +1823,9 @@ async function checkNodeAvailable(): Promise<string> {
   }
 }
 
-function spawnCapture(command: string, args: string[], cwd: string): Promise<string> {
+function spawnCapture(command: string, args: string[], cwd: string, signal?: AbortSignal): Promise<string> {
   return new Promise((resolve, reject) => {
-    const child = cp.spawn(command, args, { cwd, shell: false, windowsHide: true });
+    const child = cp.spawn(command, args, { cwd, shell: false, windowsHide: true, signal });
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', (chunk) => {
@@ -1823,6 +1974,7 @@ async function scheduleWorkspaceGraphRefresh(
 ): Promise<void> {
   const workspaceFolder = vscode.workspace.getWorkspaceFolder(uri);
   if (!workspaceFolder) return;
+  if (!sourceGraphPanel?.visible || sourceGraphSleeping || !sourceGraphWorkspaceFolder || !sameWorkspaceFolder(sourceGraphWorkspaceFolder, workspaceFolder)) return;
   if (!force && await isSourceIgnoredUri(uri)) return;
   try {
     await fs.access(getDbPath(workspaceFolder));
@@ -1831,12 +1983,19 @@ async function scheduleWorkspaceGraphRefresh(
   }
   if (refreshTimer) clearTimeout(refreshTimer);
   refreshTimer = setTimeout(() => {
+    refreshTimer = null;
+    if (!sourceGraphPanel?.visible || sourceGraphSleeping || !sourceGraphWorkspaceFolder || !sameWorkspaceFolder(sourceGraphWorkspaceFolder, workspaceFolder)) return;
     const update =
       mode === 'file'
-        ? updateSourceGraphFile(context, workspaceFolder, uri).catch(() => updateSourceGraphIndex(context, workspaceFolder))
-        : updateSourceGraphIndex(context, workspaceFolder);
-    void update.then((db) => {
-      if (sourceGraphPanel) sourceGraphPanel.webview.html = renderSourceGraphHtml(db, sourceGraphPanel.webview, sourceGraphCurrentInitialFocusPath);
+        ? runSourceGraphFileUpdate(context, workspaceFolder, uri).catch(() => runSourceGraphIndexUpdate(context, workspaceFolder))
+        : runSourceGraphIndexUpdate(context, workspaceFolder);
+    void update.then(async () => {
+      if (!sourceGraphPanel?.visible || sourceGraphSleeping || !sourceGraphWorkspaceFolder || !sameWorkspaceFolder(sourceGraphWorkspaceFolder, workspaceFolder)) return;
+      const db = await readDb(context, workspaceFolder);
+      if (sourceGraphPanel?.visible && !sourceGraphSleeping && sourceGraphWorkspaceFolder && sameWorkspaceFolder(sourceGraphWorkspaceFolder, workspaceFolder)) {
+        sourceGraphPanel.webview.html = renderSourceGraphHtml(db, sourceGraphPanel.webview, sourceGraphCurrentInitialFocusPath);
+        sourceGraphRenderedDbRevision = await getSourceGraphDbRevision(workspaceFolder);
+      }
     });
   }, 600);
 }
@@ -1888,6 +2047,7 @@ function toAuditManagerViewModel(audit: SourceGraphAuditResult) {
     })),
   ];
   return {
+    root: audit.root,
     summary: audit.summary,
     recommendations: visibleRecommendations,
     reviewRows,
@@ -2084,6 +2244,8 @@ function renderSourceGraphAuditHtml(audit: SourceGraphAuditResult, webview: vsco
   <script nonce="${nonce}">
     const vscode = acquireVsCodeApi();
     const auditView = ${json};
+    const previousAuditState = vscode.getState() || {};
+    const savedAuditState = previousAuditState.root === auditView.root ? previousAuditState : {};
     const tableMount = document.getElementById('tableMount');
     const queueMeta = document.getElementById('queueMeta');
     const pageMeta = document.getElementById('pageMeta');
@@ -2095,11 +2257,16 @@ function renderSourceGraphAuditHtml(audit: SourceGraphAuditResult, webview: vsco
     const clearSelectionButton = document.getElementById('clearSelection');
     const selectionMeta = document.getElementById('selectionMeta');
     const pageSize = 20;
-    let activeTab = 'ignore';
-    let page = 0;
-    let userCompact = false;
+    let activeTab = savedAuditState.activeTab === 'review' ? 'review' : 'ignore';
+    let page = Math.max(0, Number(savedAuditState.page) || 0);
+    let userCompact = Boolean(savedAuditState.userCompact);
     let autoCompact = false;
-    let selectedPatterns = new Set();
+    let selectedPatterns = new Set(Array.isArray(savedAuditState.selectedPatterns)
+      ? savedAuditState.selectedPatterns.filter((pattern) => auditView.recommendations.some((item) => item.pattern === pattern))
+      : []);
+    function saveAuditState() {
+      vscode.setState({ root: auditView.root, activeTab, page, userCompact, selectedPatterns: [...selectedPatterns] });
+    }
     function escapeHtml(value) {
       return String(value || '').replace(/[&<>"']/g, (ch) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
     }
@@ -2135,6 +2302,7 @@ function renderSourceGraphAuditHtml(audit: SourceGraphAuditResult, webview: vsco
       const rows = currentRows();
       const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
       if (page >= totalPages) page = totalPages - 1;
+      saveAuditState();
       const visible = pagedRows();
       const compact = isCompact();
       const selectedCount = selectedPatterns.size;
@@ -2204,6 +2372,7 @@ function renderSourceGraphAuditHtml(audit: SourceGraphAuditResult, webview: vsco
       renderTable();
     });
     renderWeakSpots();
+    Array.from(document.querySelectorAll('[data-tab]')).forEach((button) => button.setAttribute('aria-pressed', String(button.getAttribute('data-tab') === activeTab)));
     renderTable();
     const densityRoot = document.querySelector('.page');
     if ('ResizeObserver' in window && densityRoot) {
@@ -2213,6 +2382,36 @@ function renderSourceGraphAuditHtml(audit: SourceGraphAuditResult, webview: vsco
       window.addEventListener('resize', () => updateDensity(window.innerWidth));
       updateDensity(window.innerWidth);
     }
+  </script>
+</body>
+</html>`;
+}
+
+function renderSourceGraphSleepingHtml(): string {
+  const nonce = createNonce();
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';" />
+  <title>MPS Source Graph paused</title>
+  <style>
+    body { min-height:100vh; margin:0; display:grid; place-items:center; background:var(--vscode-editor-background); color:var(--vscode-editor-foreground); font-family:var(--vscode-font-family); }
+    main { max-width:420px; padding:24px; text-align:center; }
+    h1 { font-size:18px; }
+    p { color:var(--vscode-descriptionForeground); line-height:1.5; }
+    button { padding:9px 16px; border:0; border-radius:5px; background:var(--vscode-button-background); color:var(--vscode-button-foreground); cursor:pointer; }
+    button:hover { background:var(--vscode-button-hoverBackground); }
+  </style>
+</head>
+<body>
+  <main><h1>Source Graph paused</h1><p>The graph was released after a period of inactivity to reduce memory use.</p><button id="resume" type="button">Resume Graph</button></main>
+  <script nonce="${nonce}">
+    const vscode = acquireVsCodeApi();
+    const saved = vscode.getState();
+    if (saved) vscode.setState(saved);
+    document.getElementById('resume').addEventListener('click', () => vscode.postMessage({ type: 'resumeGraph' }));
   </script>
 </body>
 </html>`;
@@ -2254,6 +2453,7 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
   const nonce = createNonce();
   const json = JSON.stringify(toWebviewSourceGraphDb(db)).replace(/</g, '\\u003c');
   const focusPathJson = JSON.stringify(normalizeInitialSourceGraphFocusPath(initialFocusPath)).replace(/</g, '\\u003c');
+  const savedStateJson = JSON.stringify(sourceGraphSavedState).replace(/</g, '\\u003c');
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -2276,6 +2476,7 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
     .search-mode { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:2px; padding:2px; border:1px solid var(--line); border-radius:8px; background:#0b111c; }
     .search-mode button { min-width:52px; padding:6px 8px; border-color:transparent; border-radius:6px; color:var(--muted); background:transparent; }
     .search-mode button[aria-pressed="true"] { color:var(--text); border-color:rgba(126,160,255,.55); background:rgba(126,160,255,.16); }
+    .search-status:empty { display:none; }
     .search-status { min-width:70px; color:var(--muted); font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     input { width:min(320px,42vw); min-width:160px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:#0b111c; color:var(--text); outline:none; }
     button { border:1px solid var(--line); border-radius:8px; padding:8px 10px; background:rgba(255,255,255,.04); color:var(--text); cursor:pointer; }
@@ -2285,6 +2486,9 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
     .control-icon.image { color:#c69cff; border-color:rgba(198,156,255,.55); background:rgba(198,156,255,.11); }
     .control-icon.missing { color:#ff8f8f; border-color:rgba(255,143,143,.55); background:rgba(255,143,143,.10); }
     .control-icon.group { color:#f6d67a; border-color:rgba(246,214,122,.48); background:rgba(246,214,122,.10); }
+    .actions .control-icon.action { display:none; }
+    .actions .control-icon:not(.action) { font-size:0; min-width:8px; width:8px; height:8px; padding:0; background:currentColor; }
+    @media (min-width:861px) and (max-width:1320px) { header { grid-template-columns:minmax(0,1fr); gap:8px; } .titlebar { display:flex; align-items:center; gap:16px; } .titlebar strong { white-space:nowrap; } .actions .search-tools { min-width:220px; flex:1; } .actions .search-tools input { width:100%; min-width:90px; } .actions button { padding:7px; } }
     .control-icon.action { color:#dbe6ff; border-color:rgba(126,160,255,.45); background:rgba(126,160,255,.10); }
     button:hover { border-color:var(--accent); }
     button[aria-pressed="true"] { border-color:var(--accent); background:rgba(126,160,255,.16); }
@@ -2316,7 +2520,16 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
     .link-summary { color:var(--muted); font-size:11px; }
     .row.compact { grid-template-columns:minmax(0,1fr) auto; gap:6px; align-items:center; }
     .row.compact small { text-align:right; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    main { min-height:0; display:grid; grid-template-columns:minmax(0,1fr) 330px; }
+    main { min-height:0; min-width:0; display:grid; grid-template-columns:minmax(0,1fr) 330px; grid-template-rows:minmax(0,1fr); }
+    .canvas { position:relative; min-height:0; min-width:0; overflow:hidden; }
+    .zoom { display:flex; align-items:center; position:absolute; right:10px; bottom:10px; border:1px solid var(--line); border-radius:8px; background:var(--panel); }
+    .zoom button { font-size:17px; width:30px; padding:4px; border-color:transparent; }
+    .zoom output { min-width:46px; text-align:center; font-size:12px; font-variant-numeric:tabular-nums; }
+    :focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+    #graph { display:block; }
+    g.node.label-muted:not(:hover) text { visibility:hidden; }
+    g.node:hover text, g.node.selected text { fill:#fff; }
+    @media (prefers-reduced-motion: reduce) { #graph .pulse, #graph .pulse circle { animation:none; } }
     svg { width:100%; height:100%; cursor:grab; touch-action:none; background:linear-gradient(rgba(154,171,195,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(154,171,195,.035) 1px,transparent 1px); background-size:34px 34px; }
     svg.dragging { cursor:grabbing; }
     aside { min-width:0; overflow:auto; border-left:1px solid var(--line); background:rgba(16,24,39,.72); padding:12px; display:grid; align-content:start; gap:12px; }
@@ -2328,8 +2541,18 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
     .row[data-open-path]:hover, .row[data-open-url]:hover { border-color:var(--accent); background:rgba(126,160,255,.08); }
     .row[data-pick-node] { cursor:pointer; }
     .row[data-pick-node]:hover { border-color:var(--accent); background:rgba(126,160,255,.08); }
+    .row[data-pick-group] { cursor:pointer; }
+    .row[data-pick-group]:hover, .row.group-active { border-color:#f6d67a; background:rgba(246,214,122,.10); }
     .row.is-focused { border-color:#dbe6ff; background:rgba(126,160,255,.14); box-shadow:0 0 0 1px rgba(126,160,255,.28) inset; }
     .row span, .row small, .block strong, .block small { overflow-wrap:anywhere; }
+    .group-directory { min-width:0; gap:6px; padding-bottom:8px; }
+    .group-directory-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+    .group-directory-head small { margin:0; color:var(--muted); font-size:10px; white-space:nowrap; }
+    .group-directory input { width:100%; min-width:0; padding:6px 8px; font-size:11px; }
+    .group-row { gap:0; padding:6px 8px; }
+    .group-row-head { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px; }
+    .group-row-head span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .group-count { border:1px solid rgba(246,214,122,.42); border-radius:999px; padding:1px 5px; color:#f6d67a; background:rgba(246,214,122,.08); font-size:9px; font-weight:800; white-space:nowrap; }
     .node-row { gap:7px; padding:9px; }
     .node-title { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px; }
     .node-title strong { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; }
@@ -2394,9 +2617,20 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
     @keyframes nodePulse { from { stroke-width:2; filter:drop-shadow(0 0 3px rgba(246,214,122,.45)); } to { stroke-width:3.2; filter:drop-shadow(0 0 12px rgba(246,214,122,.95)); } }
     @keyframes edgePulse { from { stroke-opacity:.72; } to { stroke-opacity:1; filter:drop-shadow(0 0 10px rgba(126,160,255,1)); } }
     @keyframes loadSlide { from { transform:translateX(-18%); opacity:.65; } to { transform:translateX(180%); opacity:1; } }
-    @media (max-width: 1120px) { header { grid-template-columns:1fr; align-items:start; } .actions { width:100%; justify-content:flex-start; } .search-tools { flex:1 1 420px; min-width:min(100%,420px); } }
-    @media (max-width: 860px) { main { grid-template-columns:1fr; grid-template-rows:minmax(320px,1fr) 260px; } aside { border-left:0; border-top:1px solid var(--line); } input { width:100%; } .actions { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); } .actions button { min-width:0; padding:7px 8px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .icon-button span:last-child { min-width:0; overflow:hidden; text-overflow:ellipsis; } .search-tools { grid-column:1 / -1; width:100%; min-width:0; display:grid; grid-template-columns:auto minmax(0,1fr) auto; } .search-tools input { min-width:0; width:100%; } .search-status { min-width:0; max-width:78px; } }
-    @media (max-width: 520px) { header { padding:10px; gap:9px; } .actions { grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; } .control-icon { min-width:18px; padding:0 3px; } .search-tools { grid-template-columns:1fr; } .search-mode { grid-template-columns:1fr 1fr; } .search-status { max-width:100%; } .node-title { grid-template-columns:1fr; gap:5px; } .type-chip { width:max-content; } }
+    @media (max-width: 1120px) { header { grid-template-columns:minmax(0,1fr); align-items:start; } .actions { width:100%; justify-content:flex-start; } .actions .search-tools { flex:1 1 100%; min-width:0; } .actions .search-tools input { width:100%; } }
+    @media (max-width: 860px) { main { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,3fr) minmax(0,2fr); } aside { border-left:0; border-top:1px solid var(--line); } input { width:100%; } .actions { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); } .actions button { min-width:0; padding:7px 8px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .icon-button span:last-child { min-width:0; overflow:hidden; text-overflow:ellipsis; } .search-tools { grid-column:1 / -1; width:100%; min-width:0; display:grid; grid-template-columns:auto minmax(0,1fr) auto; } .search-tools input { min-width:0; width:100%; } .search-status { min-width:0; max-width:78px; } }
+    @media (max-width: 520px) { aside { padding:8px; gap:8px; } }
+    @media (max-width: 660px) {
+      header { padding:8px; gap:6px; grid-template-columns:minmax(0,1fr); }
+      .actions { gap:4px; }
+      .actions button { padding:7px 3px; font-size:12px; }
+      .control-icon { display:none; }
+      .search-tools { grid-template-columns:auto minmax(0,1fr); gap:4px; }
+      .search-status { grid-column:1 / -1; max-width:100%; }
+      .titlebar strong { font-size:14px; }
+      .titlebar small { margin:0; font-size:11px; }
+      .zoom { bottom:5px; right:5px; }
+      .node-title { grid-template-columns:1fr; gap:5px; } .type-chip { width:max-content; } }
   </style>
 </head>
 <body>
@@ -2419,18 +2653,36 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
         <button id="layerImage" class="layer-toggle image icon-button" type="button" aria-pressed="false" title="Show image and asset references" aria-label="Show image and asset references"><span class="control-icon image" aria-hidden="true">IMG</span><span>Images</span></button>
         <button id="layerMissing" class="layer-toggle missing icon-button" type="button" aria-pressed="false" title="Show broken or unresolved Markdown links" aria-label="Show broken or unresolved Markdown links"><span class="control-icon missing" aria-hidden="true">BRK</span><span>Broken</span></button>
         <button id="toggleGroups" class="icon-button" type="button" aria-pressed="false" title="Show folder group regions" aria-label="Show folder group regions"><span class="control-icon group" aria-hidden="true">GRP</span><span>Groups</span></button>
+        <button id="toggleAllNodes" class="icon-button" type="button" aria-pressed="false" title="Show all Markdown files, including files without links" aria-label="Show all Markdown files, including files without links"><span class="control-icon action" aria-hidden="true">ALL</span><span>All nodes</span></button>
         <button id="fit" class="icon-button" type="button" title="Fit visible graph to the panel" aria-label="Fit visible graph to the panel"><span class="control-icon action" aria-hidden="true">FIT</span><span>Fit</span></button>
         <button id="settle" class="icon-button" type="button" title="Re-arrange visible nodes" aria-label="Re-arrange visible nodes"><span class="control-icon action" aria-hidden="true">LAY</span><span>Layout</span></button>
         <button id="refresh" class="icon-button" type="button" title="Refresh Source Graph index" aria-label="Refresh Source Graph index"><span class="control-icon action" aria-hidden="true">REF</span><span>Refresh</span></button>
       </div>
     </header>
     <main>
-      <svg id="graph" role="img" aria-label="Markdown source graph"></svg>
+      <div class="canvas">
+        <svg id="graph" tabindex="0" role="group" aria-label="Markdown source graph. Arrow keys select a file, Enter opens it, plus and minus zoom, 0 fits."></svg>
+        <div class="zoom" role="group" aria-label="Graph zoom">
+          <button id="zoomOut" title="Zoom out (−)" aria-label="Zoom out">−</button>
+          <output id="zoomLevel" aria-label="Zoom level">100%</output>
+          <button id="zoomIn" title="Zoom in (+)" aria-label="Zoom in">+</button>
+        </div>
+      </div>
       <aside id="details"><div class="block stage"><span class="kicker">Booting cached graph</span><strong>Preparing Markdown files...</strong><small>Opening document-to-document links first. Turn on URLs, Images, Broken, or Groups when you need extra context.</small><div class="bar"><i></i></div></div></aside>
     </main>
   </div>
   <script nonce="${nonce}">
     const vscode = acquireVsCodeApi();
+    let lastGraphActivityMessage = 0;
+    function reportGraphActivity() {
+      const now = Date.now();
+      if (now - lastGraphActivityMessage < 5_000) return;
+      lastGraphActivityMessage = now;
+      vscode.postMessage({ type: 'graphActivity' });
+    }
+    for (const eventName of ['pointermove', 'pointerdown', 'keydown', 'wheel']) {
+      document.addEventListener(eventName, reportGraphActivity, { passive: true });
+    }
     function showEarlyBootFailure(error) {
       const detailsEl = document.getElementById('details');
       const graphEl = document.getElementById('graph');
@@ -2467,7 +2719,9 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
     const connectedNodeIds = new Set(fileEdges.flatMap((edge) => [edge.source, edge.target]));
     const largeGraphThreshold = 1000;
     const largeGraphPreviewBudget = 42;
-    let selectedId = '';
+    const previousGraphState = vscode.getState() || ${savedStateJson} || {};
+    const savedGraphState = previousGraphState.root === db.root ? previousGraphState : {};
+    let selectedId = String(savedGraphState.selectedId || '');
     const graph = document.getElementById('graph');
     const details = document.getElementById('details');
     const search = document.getElementById('search');
@@ -2486,10 +2740,11 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
       highlightedEdge: null,
       highlightedNodeIds: new Set(),
       pulseUntil: 0,
-      layers: { url: false, image: false, missing: false },
-      groupsEnabled: false,
-      activeGroupKey: '',
-      activeGroupLabel: '',
+      layers: { url: false, image: false, missing: false, ...savedGraphState.layers },
+      groupsEnabled: Boolean(savedGraphState.groupsEnabled),
+      showAllNodes: Boolean(savedGraphState.showAllNodes),
+      activeGroupKey: String(savedGraphState.activeGroupKey || ''),
+      activeGroupLabel: String(savedGraphState.activeGroupLabel || ''),
       focusNodeId: '',
       focusDepth: 1,
       focusVisibleIds: new Set(),
@@ -2502,6 +2757,8 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
       overviewPage: 0,
       overviewSort: 'direct',
       compactLinks: false,
+      groupListQuery: '',
+      groupListPage: 0,
       draggingNode: null,
       running: false,
       frame: 0,
@@ -2509,11 +2766,16 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
       searchMode: 'body',
       searchRequestId: 0,
       searchMatchCount: 0,
-      fullGraphConfirmed: db.tables.documents.length <= largeGraphThreshold,
+      fullGraphConfirmed: Boolean(savedGraphState.fullGraphConfirmed) || db.tables.documents.length <= largeGraphThreshold,
       bodySearch: { query: '', ids: null, pending: false, error: '' },
     };
     const groupToggle = document.getElementById('toggleGroups');
-    groupToggle.setAttribute('aria-pressed', 'false');
+    const allNodesToggle = document.getElementById('toggleAllNodes');
+    groupToggle.setAttribute('aria-pressed', String(state.groupsEnabled));
+    allNodesToggle.setAttribute('aria-pressed', String(state.showAllNodes));
+    for (const [layer, button] of Object.entries(layerControls)) button.setAttribute('aria-pressed', String(state.layers[layer]));
+    search.value = String(savedGraphState.query || '');
+    state.searchMode = savedGraphState.searchMode === 'file' ? 'file' : 'body';
     updateMeta();
     updateSearchChrome();
     document.getElementById('refresh').addEventListener('click', () => vscode.postMessage({ type: 'refresh' }));
@@ -2526,6 +2788,13 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
       event.currentTarget.setAttribute('aria-pressed', String(state.groupsEnabled));
       rebuildGraphState();
       paint();
+      updateMeta();
+    });
+    allNodesToggle.addEventListener('click', (event) => {
+      state.showAllNodes = !state.showAllNodes;
+      event.currentTarget.setAttribute('aria-pressed', String(state.showAllNodes));
+      rebuildGraphState();
+      settleLayout(autoSettleIterations(80), { defer: true });
       updateMeta();
     });
     search.addEventListener('input', handleSearchInput);
@@ -2550,11 +2819,13 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
       const active = Object.entries(state.layers).filter(([, enabled]) => enabled).map(([layer]) => layer);
       const layerSummary = active.length ? 'Layers: ' + active.join(', ') : 'Markdown files only';
       const groupSummary = state.activeGroupKey ? 'Group: ' + state.activeGroupLabel : (state.groupsEnabled ? 'Groups on' : 'Groups off');
+      const nodeVisibilitySummary = state.showAllNodes ? ' · All nodes' : ' · Linked nodes only';
       const focusNode = state.focusNodeId ? currentNodeById().get(state.focusNodeId) : null;
       const focusSummary = focusNode ? ' · Focus: ' + compact(fileLabel(focusNode)) + ' · ' + state.focusVisibleIds.size + ' visible' : '';
       const localAnchorSummary = localAnchorEdgeCount ? ' · ' + localAnchorEdgeCount + ' local anchors separate' : '';
       const previewSummary = isLargeGraphPreview() ? ' · Preview mode' : '';
-      document.getElementById('meta').textContent = db.tables.documents.length + ' docs · ' + fileEdges.length + ' doc-to-doc links' + localAnchorSummary + ' · ' + connectedNodeIds.size + ' connected · ' + layerSummary + ' · ' + groupSummary + focusSummary + previewSummary + ' · Updated ' + new Date(db.updatedAt).toLocaleString();
+      document.getElementById('meta').textContent = db.tables.documents.length + ' docs · ' + fileEdges.length + ' doc-to-doc links' + localAnchorSummary + ' · ' + connectedNodeIds.size + ' connected' + nodeVisibilitySummary + ' · ' + layerSummary + ' · ' + groupSummary + focusSummary + previewSummary + ' · Updated ' + new Date(db.updatedAt).toLocaleString();
+      document.getElementById('meta').title = document.getElementById('meta').textContent;
     }
     function setSearchMode(mode) {
       if (state.searchMode === mode) return;
@@ -2612,7 +2883,7 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
       search.setAttribute('aria-label', bodyMode ? 'Search Source Graph body text' : 'Search Source Graph file names and paths');
       const query = search.value.trim();
       if (!query) {
-        searchStatus.textContent = bodyMode ? 'Body' : 'File';
+        searchStatus.textContent = '';
         return;
       }
       if (state.bodySearch.query !== query) {
@@ -2634,11 +2905,15 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
         return '<div class="block stage"><span class="kicker">Performance preview</span><strong>Large workspace detected</strong><small>This workspace has ' + escapeHtml(String(db.tables.documents.length)) + ' indexed Markdown files, so Source Graph opened a smaller preview first. Load the fuller graph only when you need the broader map.</small><button data-show-full-graph type="button" title="Load the fuller graph view" aria-label="Load the fuller graph view">Show Full Graph</button></div>';
       }
       const active = Object.entries(state.layers).filter(([, enabled]) => enabled).map(([layer]) => layer);
+      if (state.showAllNodes) {
+        return '<div class="block stage"><span class="kicker">All Markdown files</span><strong>Linked and unlinked files are visible</strong><small>Turn off All nodes to return to the smaller linked-only graph.</small></div>';
+      }
       if (active.length || state.groupsEnabled || state.activeGroupKey) return '';
       if (!fileEdges.length) {
         const suffix = localAnchorEdgeCount ? ' Local anchor jumps stay in the link details instead of counting as document-to-document connections.' : '';
         return '<div class="block stage"><span class="kicker">Markdown files only</span><strong>No document-to-document links yet</strong><small>Showing Markdown files as a starting map. Turn on URLs, Images, Broken, or Groups when you need extra references.' + suffix + '</small></div>';
       }
+      if (selectedId) return '';
       return '<div class="block stage"><span class="kicker">Markdown files only</span><strong>Extra layers are off</strong><small>The canvas starts with Markdown files and document-to-document links. Turn on URLs, Images, Broken, or Groups when you need those layers.</small></div>';
     }
     function isMeaningfulDocumentEdge(edge) {
@@ -2719,6 +2994,9 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
     function currentNodes() {
       return visualGraph().nodes;
     }
+    function currentNodesByRank() {
+      return visualGraph().nodesByRank;
+    }
     function currentEdges() {
       return visualGraph().edges;
     }
@@ -2768,7 +3046,11 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
       const groupEntries = [...groupNodeIds.keys()]
         .map((key) => [key, groupLabel(key)])
         .sort((a, b) => a[1].localeCompare(b[1]));
-      return { nodeById, degreeByNode, edgesByNode, connectedNodeIds, groupNodeIds, groupEntries };
+      const nodesByRank = nodes.slice().sort((a, b) =>
+        (degreeByNode.get(b.id) || 0) - (degreeByNode.get(a.id) || 0) ||
+        (a.path || a.label || '').localeCompare(b.path || b.label || '')
+      );
+      return { nodeById, degreeByNode, edgesByNode, connectedNodeIds, groupNodeIds, groupEntries, nodesByRank };
     }
     function groupByKey(items, key) {
       const grouped = new Map();
@@ -2810,6 +3092,15 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
       }
     });
     details.addEventListener('click', (event) => {
+      const groupPage = event.target.closest && event.target.closest('[data-group-page]');
+      if (groupPage) {
+        const delta = Number(groupPage.getAttribute('data-group-page') || 0);
+        if (delta) {
+          state.groupListPage = Math.max(0, state.groupListPage + delta);
+          updateGroupDirectory();
+        }
+        return;
+      }
       const direction = event.target.closest && event.target.closest('[data-link-direction]');
       if (direction) {
         const panel = direction.getAttribute('data-link-direction') || 'outbound';
@@ -2923,6 +3214,13 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
       const pickGroup = event.target.closest && event.target.closest('[data-pick-group]');
       if (pickGroup) selectGroup(pickGroup.getAttribute('data-pick-group') || '', pickGroup.getAttribute('data-pick-group-label') || '');
     });
+    details.addEventListener('input', (event) => {
+      const groupSearch = event.target.closest && event.target.closest('#groupListSearch');
+      if (!groupSearch) return;
+      state.groupListQuery = groupSearch.value || '';
+      state.groupListPage = 0;
+      updateGroupDirectory();
+    });
     function highlightNeighborhood(nodeId, pulse) {
       const ids = new Set([nodeId].filter(Boolean));
       for (const edge of edgesForNode(nodeId)) {
@@ -2941,20 +3239,96 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
       if (center && nodeId) centerNode(nodeId);
       paint();
     }
-    graph.addEventListener('wheel', (event) => {
-      event.preventDefault();
-      const nextScale = clamp(state.transform.scale * (event.deltaY > 0 ? 0.9 : 1.1), 0.06, 2.8);
-      const rect = graph.getBoundingClientRect();
-      const mx = event.clientX - rect.left;
-      const my = event.clientY - rect.top;
+    let viewportFrame = 0;
+    let pulseTimer;
+    let labels = [];
+    const labelMeasure = document.createElement('canvas').getContext('2d');
+    labelMeasure.font = '12px system-ui';
+    const zoomLevel = document.getElementById('zoomLevel');
+    function viewportTransform() {
+      const { x, y, scale } = state.transform;
+      return 'translate(' + x.toFixed(2) + ' ' + y.toFixed(2) + ') scale(' + scale.toFixed(4) + ')';
+    }
+    function updateLabels(width, height) {
+      const { x, y, scale } = state.transform;
+      zoomLevel.textContent = Math.round(scale * 100) + '%';
+      const occupied = labels.map(item => {
+        const cx = x + item.pos.x * scale, cy = y + item.pos.y * scale;
+        const r = item.radius * scale + 1;
+        return { left: cx - r, right: cx + r, top: cy - r, bottom: cy + r };
+      });
+      for (const item of labels) {
+        const cx = x + item.pos.x * scale, cy = y + item.pos.y * scale;
+        const r = item.radius * scale;
+        const positions = [[0, r + 16], [0, -r - 8], [item.half + r + 2, 4], [-item.half - r - 2, 4]];
+        const choice = positions.findIndex(([dx, dy]) => {
+          const left = cx + dx - item.half, right = cx + dx + item.half;
+          const top = cy + dy - 13, bottom = cy + dy + 5;
+          if (left < 0 || right > width || top < 0 || bottom > height ||
+              (right > width - 122 && bottom > height - 46) ||
+              occupied.some(b => left < b.right && right > b.left && top < b.bottom && bottom > b.top)) return false;
+          occupied.push({ left, right, top, bottom });
+          return true;
+        });
+        item.el.classList.toggle('label-muted', choice === -1);
+        if (item.scale !== scale || item.choice !== choice) {
+          const [dx, dy] = positions[Math.max(0, choice)];
+          item.text.style.fontSize = (12 / scale) + 'px';
+          item.text.style.strokeWidth = (3 / scale) + 'px';
+          item.text.setAttribute('x', dx / scale);
+          item.text.setAttribute('y', dy / scale);
+          item.scale = scale;
+          item.choice = choice;
+        }
+      }
+    }
+    function queueViewport() {
+      if (viewportFrame) return;
+      viewportFrame = requestAnimationFrame(() => {
+        viewportFrame = 0;
+        const width = graph.clientWidth, height = graph.clientHeight;
+        graph.firstElementChild?.setAttribute('transform', viewportTransform());
+        updateLabels(width, height);
+      });
+    }
+    function zoomAt(nextScale, mx = graph.clientWidth / 2, my = graph.clientHeight / 2) {
       const before = screenToWorld(mx, my);
       state.transform.scale = nextScale;
       state.transform.x = mx - before.x * nextScale;
       state.transform.y = my - before.y * nextScale;
-      paint({ details: false });
+      queueViewport();
+    }
+    function zoomBy(factor) {
+      zoomAt(clamp(state.transform.scale * factor, 0.06, 2.8));
+    }
+    document.getElementById('zoomIn').onclick = () => zoomBy(1.25);
+    document.getElementById('zoomOut').onclick = () => zoomBy(0.8);
+    graph.addEventListener('keydown', event => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key === '+' || event.key === '=') zoomBy(1.25);
+      else if (event.key === '-') zoomBy(0.8);
+      else if (event.key === '0') { fitGraph(); paint({ details: false }); }
+      else if (event.key === 'Enter') {
+        const node = currentNodeById().get(selectedId);
+        if (node?.kind === 'document' && node.path) vscode.postMessage({ type: 'openPath', path: node.path });
+      } else if (event.key.startsWith('Arrow') && state.nodes.length) {
+        const delta = event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 1;
+        const index = state.nodes.findIndex(n => n.id === selectedId);
+        selectedId = state.nodes[(index + delta + state.nodes.length) % state.nodes.length].id;
+        highlightNeighborhood(selectedId, true);
+        centerNode(selectedId);
+        paint();
+      } else return;
+      event.preventDefault();
+    });
+    graph.addEventListener('wheel', (event) => {
+      event.preventDefault();
+      const nextScale = clamp(state.transform.scale * (event.deltaY > 0 ? 0.9 : 1.1), 0.06, 2.8);
+      const rect = graph.getBoundingClientRect();
+      zoomAt(nextScale, event.clientX - rect.left, event.clientY - rect.top);
     }, { passive: false });
     graph.addEventListener('pointerdown', (event) => {
-      graph.setPointerCapture(event.pointerId);
+      if (event.button !== 0) return;
       graph.classList.add('dragging');
       state.pointerStart = { x: event.clientX, y: event.clientY };
       state.clickSuppressed = false;
@@ -2962,7 +3336,6 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
       const start = { x: event.clientX, y: event.clientY };
       if (nodeEl) {
         const id = nodeEl.getAttribute('data-node');
-        selectedId = id || selectedId;
         state.draggingNode = id;
         const pos = state.pos.get(id);
         if (pos) {
@@ -2972,14 +3345,17 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
       } else {
         state.pointer = { mode: 'pan', x: start.x, y: start.y, tx: state.transform.x, ty: state.transform.y };
       }
-      paint();
     });
     graph.addEventListener('pointermove', (event) => {
       if (!state.pointer) return;
       if (state.pointerStart) {
         const dx = event.clientX - state.pointerStart.x;
         const dy = event.clientY - state.pointerStart.y;
-        if (Math.sqrt(dx * dx + dy * dy) > 4) state.clickSuppressed = true;
+        if (!state.clickSuppressed && dx * dx + dy * dy <= 16) return;
+        if (!state.clickSuppressed) {
+          graph.setPointerCapture(event.pointerId);
+          state.clickSuppressed = true;
+        }
       }
       if (state.pointer.mode === 'node') {
         const world = pointerToWorld(event);
@@ -2991,7 +3367,10 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
       }
       state.transform.x = state.pointer.tx + event.clientX - state.pointer.x;
       state.transform.y = state.pointer.ty + event.clientY - state.pointer.y;
-      paint({ details: false });
+      queueViewport();
+    });
+    graph.addEventListener('pointerleave', event => {
+      if (state.pointer && !graph.hasPointerCapture(event.pointerId)) endPointer(event);
     });
     graph.addEventListener('pointerup', endPointer);
     graph.addEventListener('pointercancel', endPointer);
@@ -3014,12 +3393,9 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
       return String(value || '').replace(/[&<>"']/g, (ch) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
     }
     function pickInitialNodeId() {
-      const nodes = currentNodes();
-      const scored = nodes
-        .filter((node) => node.kind === 'document')
-        .map((node) => ({ node, score: graphDegree(node.id) }))
-        .sort((a, b) => b.score - a.score || (a.node.path || '').localeCompare(b.node.path || ''));
-      return (scored.find((item) => item.score > 0)?.node || scored[0]?.node || nodes[0] || {}).id || '';
+      const nodes = state.nodes.length ? state.nodes : currentNodesByRank();
+      return (nodes.find((node) => node.kind === 'document' && graphDegree(node.id) > 0) ||
+        nodes.find((node) => node.kind === 'document') || nodes[0] || {}).id || '';
     }
     function pickInitialFocusNodeId() {
       const targetPath = normalizeGraphPath(initialFocusPath).toLowerCase();
@@ -3080,6 +3456,7 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
       if (!key) return;
       state.activeGroupKey = key;
       state.activeGroupLabel = label || groupLabel(key);
+      state.groupListPage = 0;
       state.focusNodeId = '';
       state.focusDepth = 1;
       resetFocusExpansion();
@@ -3092,6 +3469,7 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
     function clearGroupFilter() {
       state.activeGroupKey = '';
       state.activeGroupLabel = '';
+      state.groupListPage = 0;
       state.focusNodeId = '';
       state.focusDepth = 1;
       resetFocusExpansion();
@@ -3104,6 +3482,7 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
     function showGraphOverview() {
       state.activeGroupKey = '';
       state.activeGroupLabel = '';
+      state.groupListPage = 0;
       state.focusNodeId = '';
       state.focusDepth = 1;
       resetFocusExpansion();
@@ -3233,9 +3612,8 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
         updateSearchChrome();
         const expanded = expandWithNeighbors(directMatches);
         const visibleInGroup = state.activeGroupKey ? expandWithNeighbors(currentGroupNodeIds().get(state.activeGroupKey) || new Set()) : null;
-        return currentNodes()
+        return currentNodesByRank()
           .filter((node) => expanded.has(node.id) && (!visibleInGroup || visibleInGroup.has(node.id)))
-          .sort((a, b) => graphDegree(b.id) - graphDegree(a.id) || (a.path || '').localeCompare(b.path || ''))
           .slice(0, graphNodeBudget('search'));
       }
       state.searchMatchCount = 0;
@@ -3253,14 +3631,14 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
       return nodes.length ? nodes : defaultFilteredNodes();
     }
     function defaultFilteredNodes() {
-      const connected = groupVisibleNodes(currentNodes())
+      const visible = groupVisibleNodes(currentNodesByRank());
+      if (state.showAllNodes) return visible.slice(0, graphNodeBudget());
+      const connected = visible
         .filter((node) => currentConnectedNodeIds().has(node.id))
-        .sort((a, b) => graphDegree(b.id) - graphDegree(a.id) || (a.path || '').localeCompare(b.path || ''))
         .slice(0, graphNodeBudget());
       if (connected.length) return connected;
-      return groupVisibleNodes(currentNodes())
+      return visible
         .filter((node) => node.kind === 'document')
-        .sort((a, b) => (a.path || '').localeCompare(b.path || ''))
         .slice(0, Math.min(80, graphNodeBudget()));
     }
     function rebuildGraphState() {
@@ -3272,9 +3650,7 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
       const oldVelocity = state.velocity;
       state.pos = new Map();
       state.velocity = new Map();
-      const width = Math.max(720, graph.clientWidth || 720);
-      const height = Math.max(420, graph.clientHeight || 420);
-        const seeded = seedLayout(state.nodes, state.edges);
+      const seeded = seedLayout(state.nodes, state.edges);
       for (const node of state.nodes) {
         const previous = oldPos.get(node.id);
         state.pos.set(node.id, previous && (!previous.focusFixed || state.focusNodeId) ? previous : seeded.get(node.id));
@@ -3363,15 +3739,17 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
     }
     function seedLayout(nodes, edges) {
       const pos = new Map();
-      const cx = 0, cy = 0;
       const linkedIds = new Set(edges.flatMap((edge) => [edge.source, edge.target]));
       const linked = nodes.filter((node) => linkedIds.has(node.id));
       const isolated = nodes.filter((node) => !linkedIds.has(node.id));
       const components = graphComponents(linked, edges);
-      const componentCenters = packComponentCenters(components.length);
+      const radii = components.map(component => Math.max(90, Math.sqrt(component.length) * 44));
+      const componentCenters = packComponentCenters(radii);
+      const outerRadius = componentCenters.reduce((max, center, index) =>
+        Math.max(max, Math.hypot(center.x, center.y) + radii[index]), 0);
       components.forEach((component, componentIndex) => {
         const center = componentCenters[componentIndex] || { x: 0, y: 0 };
-        const radius = component.length <= 1 ? 0 : Math.max(90, Math.sqrt(component.length) * 44);
+        const radius = radii[componentIndex];
         component
           .slice()
           .sort((a, b) => graphDegree(b.id) - graphDegree(a.id) || fileLabel(a).localeCompare(fileLabel(b)))
@@ -3383,8 +3761,8 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
       });
       isolated.forEach((node, index) => {
         const angle = goldenAngle(index);
-        const r = 260 + 24 * Math.sqrt(index);
-        pos.set(node.id, { x: cx + Math.cos(angle) * r, y: cy + Math.sin(angle) * r });
+        const r = Math.sqrt(outerRadius ** 2 + 3600 * index) + (outerRadius ? 115 : 0);
+        pos.set(node.id, { x: Math.cos(angle) * r, y: Math.sin(angle) * r });
       });
       return pos;
     }
@@ -3402,9 +3780,10 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
         if (seen.has(node.id)) continue;
         const queue = [node.id];
         const ids = [];
+        let queueIndex = 0;
         seen.add(node.id);
-        while (queue.length) {
-          const id = queue.shift();
+        while (queueIndex < queue.length) {
+          const id = queue[queueIndex++];
           ids.push(id);
           for (const next of neighbors.get(id) || []) {
             if (seen.has(next)) continue;
@@ -3416,15 +3795,23 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
       }
       return components.sort((a, b) => b.length - a.length);
     }
-    function packComponentCenters(count) {
-      if (count <= 1) return [{ x: 0, y: 0 }];
-      const centers = [];
-      for (let index = 0; index < count; index += 1) {
-        const angle = goldenAngle(index);
-        const ring = Math.sqrt(index) * 310;
-        centers.push({ x: Math.cos(angle) * ring, y: Math.sin(angle) * ring });
-      }
-      return centers;
+    function packComponentCenters(radii) {
+      // Pack largest components first. Each row reserves its tallest diameter.
+      const rowWidth = Math.sqrt(radii.reduce((sum, r) => sum + (2 * r + 90) ** 2, 0)) * 1.2;
+      let x = 0, y = 0, rowHeight = 0, width = 0;
+      const centers = radii.map(r => {
+        const size = 2 * r + 90;
+        if (x && x + size > rowWidth) {
+          y += rowHeight;
+          x = rowHeight = 0;
+        }
+        const center = { x: x + size / 2, y: y + size / 2 };
+        x += size;
+        width = Math.max(width, x);
+        rowHeight = Math.max(rowHeight, size);
+        return center;
+      });
+      return centers.map(p => ({ x: p.x - width / 2, y: p.y - (y + rowHeight) / 2 }));
     }
     function goldenAngle(index) {
       return index * 2.399963229728653;
@@ -3444,6 +3831,7 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
         const batch = Math.min(4, remaining);
         tickLayout(batch);
         remaining -= batch;
+        if (remaining <= 0 && !state.pointer) fitGraph();
         paint({ details: remaining <= 0 });
         if (remaining > 0) state.frame = requestAnimationFrame(step);
         else state.running = false;
@@ -3462,13 +3850,13 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
             const a = state.pos.get(nodes[i].id);
             const b = state.pos.get(nodes[j].id);
             if (!a || !b) continue;
-            const dx = b.x - a.x;
+            const dx = b.x === a.x && b.y === a.y ? 1 : b.x - a.x;
             const dy = b.y - a.y;
             const rawDist2 = dx * dx + dy * dy;
             if (rawDist2 > repulsionCutoff2) continue;
             const dist2 = Math.max(1600, rawDist2);
             const force = 5200 / dist2;
-            const dist = Math.sqrt(dist2);
+            const dist = Math.sqrt(rawDist2);
             applyVelocity(nodes[i].id, -dx / dist * force, -dy / dist * force);
             applyVelocity(nodes[j].id, dx / dist * force, dy / dist * force);
           }
@@ -3516,8 +3904,8 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
       const maxX = Math.max(...values.map((p) => p.x));
       const minY = Math.min(...values.map((p) => p.y));
       const maxY = Math.max(...values.map((p) => p.y));
-      const width = Math.max(720, graph.clientWidth || 720);
-      const height = Math.max(420, graph.clientHeight || 420);
+      const width = (graph.clientWidth || 720);
+      const height = (graph.clientHeight || 420);
       const graphWidth = Math.max(1, maxX - minX + 140);
       const graphHeight = Math.max(1, maxY - minY + 110);
       const scale = clamp(Math.min(width / graphWidth, height / graphHeight), 0.06, 1.8);
@@ -3671,8 +4059,8 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
     }
     function paint(options = {}) {
       const started = performance.now();
-      const width = Math.max(720, graph.clientWidth || 720);
-      const height = Math.max(420, graph.clientHeight || 420);
+      const width = (graph.clientWidth || 720);
+      const height = (graph.clientHeight || 420);
       const nodes = state.nodes;
       const ids = new Set(nodes.map((node) => node.id));
       const edges = state.edges.filter((edge) => ids.has(edge.source) && ids.has(edge.target));
@@ -3680,7 +4068,7 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
       const pos = state.pos;
       const isPulsing = Date.now() < state.pulseUntil;
       graph.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
-      const t = 'translate(' + state.transform.x.toFixed(2) + ' ' + state.transform.y.toFixed(2) + ') scale(' + state.transform.scale.toFixed(4) + ')';
+      const t = viewportTransform();
       const nodeById = new Map(nodes.map((node) => [node.id, node]));
       graph.innerHTML = '<g transform="' + t + '">' +
         hulls.map((group) => {
@@ -3701,10 +4089,36 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
           const active = node.id === selectedId || state.highlightedNodeIds.has(node.id);
           return '<g class="node ' + escapeHtml(node.kind) + (active ? ' selected' : '') + (state.highlightedNodeIds.has(node.id) ? ' related' : '') + (state.highlightedNodeIds.has(node.id) && isPulsing ? ' pulse' : '') + '" data-node="' + escapeHtml(node.id) + '" data-node-kind="' + escapeHtml(node.kind || 'document') + '" data-virtual-node="' + String(isSupplementalNode(node)) + '" transform="translate(' + p.x + ' ' + p.y + ')"><title>' + escapeHtml(nodeKindLabel(node) + ': ' + (node.path || node.label || node.id)) + '</title><circle r="' + r + '"></circle><text y="' + (r + 15) + '" text-anchor="middle">' + escapeHtml(compact(fileLabel(node))) + '</text></g>';
         }).join('') + '</g>';
-      if (options.details !== false) paintDetails();
+      labels = Array.from(graph.querySelectorAll('g.node'), (el, i) => {
+        const node = nodes[i], text = el.querySelector('text');
+        const priority = node.id === selectedId ? 2 : state.highlightedNodeIds.has(node.id) ? 1 : 0;
+        return { el, text, pos: pos.get(node.id), radius: nodeRadius(node), priority,
+          degree: graphDegree(node.id), half: labelMeasure.measureText(text.textContent).width / 2 + 5 };
+      }).sort((a, b) => b.priority - a.priority || b.degree - a.degree);
+      updateLabels(width, height);
+      if (options.details !== false) {
+        paintDetails();
+        const savedState = {
+          root: db.root,
+          selectedId,
+          layers: state.layers,
+          groupsEnabled: state.groupsEnabled,
+          showAllNodes: state.showAllNodes,
+          activeGroupKey: state.activeGroupKey,
+          activeGroupLabel: state.activeGroupLabel,
+          fullGraphConfirmed: state.fullGraphConfirmed,
+          searchMode: state.searchMode,
+          query: search.value,
+        };
+        vscode.setState(savedState);
+        vscode.postMessage({ type: 'graphState', state: savedState });
+      }
       reportGraphMetric(options.details === false ? 'paint:graph' : 'paint:with-details', started);
       state.booting = false;
-      if (isPulsing) requestAnimationFrame(() => paint({ details: false }));
+      clearTimeout(pulseTimer);
+      if (isPulsing) pulseTimer = setTimeout(() => {
+        graph.querySelectorAll('.pulse').forEach(el => el.classList.remove('pulse'));
+      }, Math.max(0, state.pulseUntil - Date.now()));
     }
     function edgeKey(edge) {
       return edge.source + '->' + edge.target;
@@ -3759,6 +4173,7 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
         : focusActions;
       const virtualBadge = isSupplementalNode(selected) ? '<span class="node-badge">virtual link node</span>' : '';
       details.innerHTML = progress + '<div class="block"><span class="kicker">' + escapeHtml(nodeKindLabel(selected)) + '</span><strong>' + escapeHtml(selected.label || selected.path) + '</strong><small>' + escapeHtml(selected.path || '') + '</small>' + virtualBadge + actions + (state.activeGroupKey ? '<button data-clear-group type="button" title="Show full graph" aria-label="Show full graph">&#8617; All</button>' : '') + supplementalNodeHint(selected) + '<div class="hint">Focus shows this node with its direct neighbors. Hop + expands the focused neighborhood one step at a time; All returns to the full graph.</div><div class="legend"><span><i class="swatch file"></i>File</span><span><i class="swatch url"></i>URL</span><span><i class="swatch image"></i>Image</span><span><i class="swatch missing"></i>Broken</span></div></div>' +
+        (state.groupsEnabled ? groupDirectoryMarkup() : '') +
         linkDirectionTabs(outbound, inbound, activeLinkPanel) +
         linkPanel(activeTitle, activeLinks, activeOpenSide, activeLinkPanel);
       reportGraphMetric('paintDetails', started);
@@ -3784,7 +4199,8 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
       const sortButton = (value, label) => '<button type="button" class="link-tab" data-overview-sort="' + value + '" aria-pressed="' + String(overviewSortMode === value) + '">' + label + '</button>';
       details.innerHTML = progressBlock() + '<div class="block"><span class="kicker">overview</span><strong>Full Graph</strong><small>' + state.nodes.length + ' visible nodes · ' + state.edges.length + ' visible edges · ' + db.tables.documents.length + ' indexed files</small><div class="button-row"><button id="fitOverview" type="button" title="Fit visible graph" aria-label="Fit visible graph">Fit</button><button id="settleOverview" type="button" title="Re-arrange visible nodes" aria-label="Re-arrange visible nodes">Layout</button></div><div class="hint">Select a node to inspect its links. Use ↩ All to return here.</div><div class="legend"><span><i class="swatch file"></i>File</span><span><i class="swatch url"></i>URL</span><span><i class="swatch image"></i>Image</span><span><i class="swatch missing"></i>Broken</span></div></div>' +
         '<div class="block"><span class="kicker">Visible nodes</span><div class="link-toolbar"><div class="link-tabs">' + sortButton('direct', 'Direct') + sortButton('hop2', '2-hop') + sortButton('name', 'Name') + sortButton('path', 'Path') + '</div><div class="link-pager"><button type="button" data-overview-page="-1" title="Previous page" aria-label="Previous page"' + (page <= 0 ? ' disabled' : '') + '>&lsaquo;</button><span>' + escapeHtml(summary) + '</span><button type="button" data-overview-page="1" title="Next page" aria-label="Next page"' + (page >= maxPage ? ' disabled' : '') + '>&rsaquo;</button></div></div>' +
-        (pageItems.length ? pageItems.map(({ node, stats }) => overviewNodeRow(node, stats)).join('') : '<small>No graph data.</small>') + '</div>';
+        (pageItems.length ? pageItems.map(({ node, stats }) => overviewNodeRow(node, stats)).join('') : '<small>No graph data.</small>') + '</div>' +
+        (state.groupsEnabled ? groupDirectoryMarkup() : '');
       const fit = document.getElementById('fitOverview');
       if (fit) fit.addEventListener('click', () => { fitGraph(); paint({ details: false }); });
       const settle = document.getElementById('settleOverview');
@@ -3797,12 +4213,44 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
         .sort((a, b) => fileLabel(a).localeCompare(fileLabel(b)));
       const ids = new Set(nodes.map((node) => node.id));
       const edges = currentEdges().filter((edge) => ids.has(edge.source) || ids.has(edge.target));
-      const groups = currentGroupEntries();
       details.innerHTML = progressBlock() + '<div class="block"><span class="kicker">group</span><strong>' + escapeHtml(state.activeGroupLabel || groupLabel(state.activeGroupKey)) + '</strong><small>' + nodes.length + ' files · ' + edges.length + ' visible links</small><div class="button-row"><button data-clear-group type="button" title="Show full graph" aria-label="Show full graph">&#8617; All</button><button id="fitGroup" type="button" title="Fit selected group" aria-label="Fit selected group">Fit</button></div><div class="hint">Groups are inferred from folder paths. Dragging nodes or settling the graph recalculates the group region around the current node positions.</div></div>' +
         '<div class="block"><span class="kicker">Inside group</span>' + (nodes.length ? nodes.slice(0, 24).map((node) => '<div class="row" data-pick-node="' + escapeHtml(node.id) + '"><span>' + escapeHtml(fileLabel(node)) + '</span><small>' + escapeHtml(node.path || '') + '</small></div>').join('') : '<small>No files in this group.</small>') + '</div>' +
-        '<div class="block"><span class="kicker">Other groups</span>' + groups.slice(0, 18).map(([key, label]) => '<div class="row" data-pick-group="' + escapeHtml(key) + '" data-pick-group-label="' + escapeHtml(label) + '"><span>' + escapeHtml(label) + '</span><small>' + escapeHtml(key) + '</small></div>').join('') + '</div>';
+        groupDirectoryMarkup();
       const fit = document.getElementById('fitGroup');
       if (fit) fit.addEventListener('click', () => { fitGraph(); paint({ details: false }); });
+    }
+    function groupDirectoryMarkup() {
+      const total = currentGroupEntries().length;
+      return '<div class="block group-directory"><div class="group-directory-head"><span class="kicker">Groups</span><small>' + total + ' folders</small></div><input id="groupListSearch" type="search" value="' + escapeHtml(state.groupListQuery) + '" placeholder="Filter groups..." aria-label="Filter folder groups" /><div id="groupDirectoryRows">' + groupDirectoryRows() + '</div></div>';
+    }
+    function groupDirectoryEntries() {
+      const query = state.groupListQuery.trim().toLowerCase();
+      const groupIds = currentGroupNodeIds();
+      return currentGroupEntries()
+        .map(([key, label]) => ({ key, label, count: (groupIds.get(key) || new Set()).size }))
+        .filter((group) => !query || group.label.toLowerCase().includes(query) || group.key.toLowerCase().includes(query))
+        .sort((a, b) => Number(b.key === state.activeGroupKey) - Number(a.key === state.activeGroupKey) || b.count - a.count || a.label.localeCompare(b.label));
+    }
+    function groupDirectoryRows() {
+      const groups = groupDirectoryEntries();
+      const pageSize = 20;
+      const maxPage = Math.max(0, Math.ceil(groups.length / pageSize) - 1);
+      const page = Math.min(state.groupListPage || 0, maxPage);
+      state.groupListPage = page;
+      const start = page * pageSize;
+      const pageItems = groups.slice(start, start + pageSize);
+      const summary = groups.length ? (start + 1) + '-' + Math.min(groups.length, start + pageSize) + ' of ' + groups.length : 'No matching groups';
+      const rows = pageItems.map((group) =>
+        '<div class="row group-row' + (group.key === state.activeGroupKey ? ' group-active' : '') + '" data-pick-group="' + escapeHtml(group.key) + '" data-pick-group-label="' + escapeHtml(group.label) + '" title="' + escapeHtml(group.key) + '" aria-label="Focus group ' + escapeHtml(group.label) + ', ' + group.count + ' files"><div class="group-row-head"><span>' + escapeHtml(group.label) + '</span><b class="group-count">' + group.count + '</b></div></div>'
+      ).join('');
+      const pager = groups.length > pageSize
+        ? '<div class="link-pager"><button type="button" data-group-page="-1" title="Previous group page" aria-label="Previous group page"' + (page <= 0 ? ' disabled' : '') + '>&lsaquo;</button><span>' + escapeHtml(summary) + '</span><button type="button" data-group-page="1" title="Next group page" aria-label="Next group page"' + (page >= maxPage ? ' disabled' : '') + '>&rsaquo;</button></div>'
+        : (rows ? '' : '<small class="group-directory-meta">' + escapeHtml(summary) + '</small>');
+      return pager + rows;
+    }
+    function updateGroupDirectory() {
+      const mount = document.getElementById('groupDirectoryRows');
+      if (mount) mount.innerHTML = groupDirectoryRows();
     }
     function selectedNodeLinks(node) {
       if (!node) return { outbound: [], inbound: [] };
@@ -3934,8 +4382,8 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
         selectedId = pickInitialNodeId();
         highlightNeighborhood(selectedId, false);
       }
-      fitGraph();
       paint();
+      if (search.value.trim()) requestGraphSearch();
       requestAnimationFrame(() => {
         setLoadingStage('Settling Markdown graph...', 'The graph is already usable; layout is being refined in small steps.');
         settleLayout(isLargeGraphPreview() ? 8 : autoSettleIterations(36), { defer: true });
@@ -3946,7 +4394,15 @@ function renderSourceGraphHtml(db: SourceGraphDb, webview: vscode.Webview, initi
     } catch (error) {
       showBootFailure(error);
     }
-    window.addEventListener('resize', paint);
+    let resizeFrame = 0;
+    window.addEventListener('resize', () => {
+      if (resizeFrame) return;
+      resizeFrame = requestAnimationFrame(() => {
+        resizeFrame = 0;
+        fitGraph();
+        paint();
+      });
+    });
   </script>
 </body>
 </html>`;

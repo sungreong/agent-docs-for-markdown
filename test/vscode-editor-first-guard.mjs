@@ -45,6 +45,72 @@ assert(
   'Auto Refresh Off should appear in Agent Docs and built-in markdown preview tab title actions',
 );
 
+const previewCommand = commands.find((item) => item.command === 'markdownAgentDocs.open');
+assert.equal(previewCommand?.title, 'Agent Docs: Preview', 'Preview command palette title should stay fully qualified');
+assert.equal(previewCommand?.shortTitle, 'Preview', 'Preview should use a compact short title in the editor title bar');
+assert.equal(previewCommand?.icon, '$(open-preview)', 'Preview should render as an icon instead of a long title label');
+assert.equal(
+  commands.find((item) => item.command === 'markdownAgentDocs.refresh')?.icon,
+  '$(refresh)',
+  'Refresh should keep an icon when it appears in the Agent Docs editor submenu',
+);
+assert(
+  editorTitleMenus.some(
+    (item) =>
+      item.command === 'markdownAgentDocs.open' &&
+      item.when === 'resourceLangId == markdown' &&
+      item.group === 'navigation@20',
+  ),
+  'Preview should stay as a markdown editor title action',
+);
+assert(
+  editorTitleMenus.some(
+    (item) =>
+      item.submenu === 'markdownAgentDocs.editorActions' &&
+      item.when === 'resourceLangId == markdown' &&
+      item.group === 'navigation@21',
+  ),
+  'Secondary Agent Docs editor actions should be grouped under one title-bar submenu',
+);
+for (const command of [
+  'markdownAgentDocs.refresh',
+  'markdownAgentDocs.openTemplateBuilder',
+  'markdownAgentDocs.openSourceGraph',
+  'markdownAgentDocs.transformMarkdownToHtml',
+]) {
+  assert(
+    !editorTitleMenus.some((item) => item.command === command),
+    `${command} should not occupy a separate editor title navigation button`,
+  );
+}
+assert(
+  packageJson.contributes?.submenus?.some(
+    (item) => item.id === 'markdownAgentDocs.editorActions' && item.label === 'Agent Docs' && item.icon === '$(menu)',
+  ),
+  'Agent Docs editor submenu should keep a compact menu icon',
+);
+assert.deepEqual(
+  (packageJson.contributes?.menus?.['markdownAgentDocs.editorActions'] ?? []).map((item) => item.command),
+  [
+    'markdownAgentDocs.open',
+    'markdownAgentDocs.refresh',
+    'markdownAgentDocs.openTemplateBuilder',
+    'markdownAgentDocs.openSourceGraph',
+    'markdownAgentDocs.transformMarkdownToHtml',
+  ],
+  'Agent Docs editor submenu should start with Preview, then Refresh, Template Builder, Source Graph, and Export HTML',
+);
+for (const item of editorTitleMenus) {
+  if (item.submenu) {
+    const submenu = (packageJson.contributes?.submenus ?? []).find((entry) => entry.id === item.submenu);
+    assert(submenu?.icon, `${item.submenu} must declare an icon so editor/title does not render a long label`);
+    continue;
+  }
+  if (!String(item.group || '').startsWith('navigation') || !item.command) continue;
+  const command = commands.find((entry) => entry.command === item.command);
+  assert(command?.icon, `${item.command} must declare an icon so editor/title does not render "${command?.title || item.command}" as text`);
+}
+
 const itemSource = await readFile(
   new URL('../vscode-extension/src/providers/markdownFileItem.ts', import.meta.url),
   'utf8',
@@ -188,13 +254,14 @@ assert.match(
   'Editor-priority opening should force a text editor instead of VS Code default preview associations',
 );
 const constructorStart = treeProviderSource.indexOf('constructor(private readonly context');
-const constructorEnd = treeProviderSource.indexOf('private resetFileWatcher', constructorStart);
+const constructorEnd = treeProviderSource.indexOf('setViewVisible(visible: boolean)', constructorStart);
 const constructorBlock = treeProviderSource.slice(constructorStart, constructorEnd);
 assert.doesNotMatch(
   constructorBlock,
   /void this\.refresh\(\)/,
   'File browser provider should not scan the workspace immediately on extension activation',
 );
+assert.match(treeProviderSource, /if \(!this\.viewVisible\) return;[\s\S]*?createFileSystemWatcher/, 'File browser watchers should run only while its tree is visible');
 assert.doesNotMatch(
   constructorBlock,
   /this\.resetFileWatcher\(\);\s*context\.subscriptions/s,

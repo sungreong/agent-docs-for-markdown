@@ -240,10 +240,18 @@ Open:
 http://localhost:3188
 ```
 
+- On narrow screens, use **편집** (editor), **미리보기** (preview), and **가이드 · 목차** (guide and outline) to switch panes. Open **스타일** (style) to change the theme, DESIGN.md, font, or background.
+- Edits autosave in the current browser. Use Ctrl+S or ⌘S to save immediately. **MD 저장** downloads a Markdown file. Download a copy before opening another document because the editor keeps one local draft.
+- Search for a document or link in **출처 그래프** (source graph). Select a link in the details list to jump to its source line.
+- Choose a standalone file, a blog embed, or a body fragment next to **HTML 저장** before exporting.
+
 ## Development
+
+`npm run test:studio` checks the shared renderer, SQLite updates, browser editing, and HTML export. It requires Chrome or Edge. Set `CHROME_PATH` to the browser executable if automatic detection fails.
 
 ```bash
 npm install
+npm run test:studio
 npm run test:source-graph
 
 cd vscode-extension

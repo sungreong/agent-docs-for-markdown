@@ -7,7 +7,10 @@ import { TextDecoder } from 'util';
 
 import {
   parseMarkdownDocument,
+  assignPageHeadingIds,
+  normalizeTocStyle,
   renderDocument,
+  renderToc,
   registerBuiltInTemplates,
   splitSourceByPageBreak,
 } from '../public/core/engine.js';
@@ -30,11 +33,12 @@ const EMAIL_DISCLAIMER_CONFIRM_RE =
 
 function printUsage() {
   console.log(`Usage:
-  node scripts/md-to-html.mjs <input.md> [--out output.html] [--theme report] [--design vercel] [--appearance clean] [--appearance-background plain] [--appearance-font aptos] [--appearance-radius none] [--appearance-frame lines] [--viewer-chrome minimal] [--mode web] [--export-target standalone|blog-embed|fragment] [--standalone] [--base-dir path] [--embed-local-images|--no-embed-local-images] [--strip-email-disclaimer] [--mermaid|--no-mermaid]
+  node scripts/md-to-html.mjs <input.md> [--out output.html] [--theme report] [--design vercel] [--toc-style indented|flat] [--appearance clean] [--appearance-background plain] [--appearance-font aptos] [--appearance-radius none] [--appearance-frame lines] [--viewer-chrome minimal] [--mode web] [--export-target standalone|blog-embed|fragment] [--host-provides-title|--no-host-provides-title] [--standalone] [--base-dir path] [--embed-local-images|--no-embed-local-images] [--strip-email-disclaimer] [--mermaid|--no-mermaid]
 
 Examples:
   node scripts/md-to-html.mjs test/notes.md
   node scripts/md-to-html.mjs test/notes.md --out test/notes.html --theme slate --standalone
+  node scripts/md-to-html.mjs test/notes.md --toc-style flat --standalone
   node scripts/md-to-html.mjs test/notes.md --design vercel --intent pitch --standalone
   node scripts/md-to-html.mjs test/notes.md --export-target blog-embed --out test/notes.blog.html
 `);
@@ -48,6 +52,7 @@ function parseArgs(argv) {
     design: '',
     mode: '',
     intent: '',
+    tocStyle: '',
     appearance: '',
     appearanceBackground: '',
     appearanceFont: '',
@@ -55,6 +60,7 @@ function parseArgs(argv) {
     appearanceFrame: '',
     viewerChrome: '',
     exportTarget: 'standalone',
+    hostProvidesTitle: null,
     standalone: true,
     baseDir: '',
     mermaid: null,
@@ -90,6 +96,10 @@ function parseArgs(argv) {
       result.intent = args.shift() || '';
       continue;
     }
+    if (token === '--toc-style') {
+      result.tocStyle = args.shift() || '';
+      continue;
+    }
     if (token === '--appearance') {
       result.appearance = args.shift() || '';
       continue;
@@ -116,6 +126,10 @@ function parseArgs(argv) {
     }
     if (token === '--export-target') {
       result.exportTarget = args.shift() || 'standalone';
+      continue;
+    }
+    if (token === '--host-provides-title' || token === '--no-host-provides-title') {
+      result.hostProvidesTitle = token === '--host-provides-title';
       continue;
     }
     if (token === '--blog-embed') {
@@ -511,9 +525,19 @@ function buildRenderedHtml(source, options, registry) {
   const enableMermaid = options.enableMermaid !== false;
   const enableCodeCopy = options.enableCodeCopy !== false;
   const warnings = [];
+  const requestedTocStyle = options.tocStyle || model.meta.tocStyle || 'indented';
+  const effectiveTocStyle = normalizeTocStyle(requestedTocStyle);
+  const normalizedTocStyle = String(requestedTocStyle).trim().toLowerCase();
+  if (normalizedTocStyle !== 'indented' && normalizedTocStyle !== 'flat') {
+    warnings.push(`지원하지 않는 tocStyle "${requestedTocStyle}"; "indented"로 처리합니다.`);
+  }
   if (effectiveDesign && !normalizeBrandDesignSlug(effectiveDesign)) {
     warnings.push(`알 수 없는 DESIGN.md preset: ${effectiveDesign}`);
   }
+
+  const tocRequested = Boolean(model.meta.toc);
+  const tocDepth = Number(model.meta.tocDepth || 3);
+  const buildTocHtml = (sections) => (tocRequested ? renderToc(sections, tocDepth, effectiveTocStyle).trim() : '');
 
   const segments = splitSourceByPageBreak(source);
   if (segments.length <= 1) {
@@ -521,6 +545,8 @@ function buildRenderedHtml(source, options, registry) {
       model,
       appearance,
       warnings,
+      sections: model.sections,
+      tocHtml: buildTocHtml(model.sections),
       html: renderDocument(
         model,
         {
@@ -528,6 +554,7 @@ function buildRenderedHtml(source, options, registry) {
           design: effectiveDesign,
           toc: Boolean(model.meta.toc),
           tocDepth: Number(model.meta.tocDepth || 3),
+          tocStyle: effectiveTocStyle,
           mode: effectiveMode,
           intent: effectiveIntent,
           ...appearance,
@@ -542,8 +569,9 @@ function buildRenderedHtml(source, options, registry) {
   }
 
   const pages = [];
-  for (const segment of segments) {
-    const pageModel = parseMarkdownDocument(segment);
+  const pageSections = [];
+  const pageModels = assignPageHeadingIds(segments.map((segment) => parseMarkdownDocument(segment)));
+  for (const pageModel of pageModels) {
     const pageHtml = renderDocument(
       pageModel,
       {
@@ -551,6 +579,7 @@ function buildRenderedHtml(source, options, registry) {
         design: effectiveDesign,
         toc: false,
         tocDepth: Number(model.meta.tocDepth || 3),
+        tocStyle: effectiveTocStyle,
         mode: effectiveMode,
         intent: effectiveIntent,
         ...appearance,
@@ -562,7 +591,9 @@ function buildRenderedHtml(source, options, registry) {
       registry,
     );
     const inner = unwrapDocumentShell(pageHtml);
-    if (hasMeaningfulText(inner)) pages.push(inner);
+    if (!hasMeaningfulText(inner)) continue;
+    pageSections.push(...pageModel.sections);
+    pages.push(inner);
   }
 
   if (!pages.length) {
@@ -570,6 +601,8 @@ function buildRenderedHtml(source, options, registry) {
       model,
       appearance,
       warnings,
+      sections: model.sections,
+      tocHtml: buildTocHtml(model.sections),
       html: renderDocument(
         model,
         {
@@ -577,6 +610,7 @@ function buildRenderedHtml(source, options, registry) {
           design: effectiveDesign,
           toc: Boolean(model.meta.toc),
           tocDepth: Number(model.meta.tocDepth || 3),
+          tocStyle: effectiveTocStyle,
           mode: effectiveMode,
           intent: effectiveIntent,
           ...appearance,
@@ -619,6 +653,8 @@ function buildRenderedHtml(source, options, registry) {
     model,
     appearance,
     warnings,
+    sections: pageSections,
+    tocHtml: buildTocHtml(pageSections),
     html: `
       <div class="studio-document theme-${escapeHtmlText(effectiveTheme)} mode-${escapeHtmlText(effectiveMode)}${escapeHtmlText(intentClass)}${escapeHtmlText(designClass)}${appearanceClass}"${appearanceData} style="${escapeHtmlText(`${designStyle}--page-width:${width};--page-height:${height};`)}">
         <div class="document-shell is-paginated">
@@ -636,7 +672,8 @@ function buildStandaloneHtml(rendered, model, cssText, options = {}) {
     renderedHtml: rendered,
     cssText,
     pageCount,
-    outlineItems: model?.sections || [],
+    outlineItems: options.sections || model?.sections || [],
+    tocHtml: options.tocHtml || '',
     enableMermaid: options.enableMermaid !== false,
     exportWarnings: options.exportWarnings || [],
     appearance: options.appearance || {},
@@ -666,13 +703,14 @@ async function main() {
   const registry = new TemplateRegistry();
   registerBuiltInTemplates(registry);
 
-  const { model, appearance, html: renderedHtml, warnings: renderWarnings = [] } = buildRenderedHtml(
+  const { model, appearance, html: renderedHtml, warnings: renderWarnings = [], sections, tocHtml } = buildRenderedHtml(
     source,
     {
       theme: args.theme,
       design: args.design,
       mode: args.mode,
       intent: args.intent,
+      tocStyle: args.tocStyle,
       appearance: args.appearance,
       appearanceBackground: args.appearanceBackground,
       appearanceFont: args.appearanceFont,
@@ -697,7 +735,7 @@ async function main() {
   if (exportTarget === 'standalone' && args.standalone) {
     const cssPath = path.join(rootDir, 'public', 'document.css');
     const css = await fs.readFile(cssPath, 'utf8');
-    output = buildStandaloneHtml(html, model, css, { enableMermaid, exportWarnings, appearance });
+    output = buildStandaloneHtml(html, model, css, { enableMermaid, exportWarnings, appearance, sections, tocHtml });
   } else if (exportTarget === 'blog-embed' || exportTarget === 'fragment') {
     const cssPath = path.join(rootDir, 'public', 'document.css');
     const css = await fs.readFile(cssPath, 'utf8');
@@ -707,6 +745,8 @@ async function main() {
       exportTarget,
       enableMermaid,
       exportWarnings,
+      tocHtml,
+      hostProvidesTitle: args.hostProvidesTitle ?? Boolean(model.meta.hostProvidesTitle),
     });
   }
 

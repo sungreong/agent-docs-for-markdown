@@ -37,8 +37,8 @@ export async function writeSourceGraphSqlite(dbPath, graphDb) {
 }
 
 export async function patchSourceGraphSqlite(dbPath, graphDb, changedDocumentIds = []) {
-  const ids = [...new Set(changedDocumentIds.filter(Boolean))];
-  if (!ids.length) {
+  const ids = new Set(changedDocumentIds.filter(Boolean));
+  if (!ids.size) {
     await writeSourceGraphSqlite(dbPath, graphDb);
     return;
   }
@@ -368,10 +368,11 @@ function patchGraphDb(sqlite, graphDb, changedDocumentIds) {
     insertMeta(sqlite, 'updatedAt', String(graphDb.updatedAt || new Date().toISOString()));
     insertMeta(sqlite, 'root', String(graphDb.root || ''));
 
-    deleteRowsIn(sqlite, 'headings', 'document_id', changedDocumentIds);
-    deleteRowsIn(sqlite, 'search_index', 'document_id', changedDocumentIds);
-    deleteRowsIn(sqlite, 'links', 'source_document_id', changedDocumentIds);
-    deleteRowsIn(sqlite, 'citations', 'document_id', changedDocumentIds);
+    const ids = [...changedDocumentIds];
+    deleteRowsIn(sqlite, 'headings', 'document_id', ids);
+    deleteRowsIn(sqlite, 'search_index', 'document_id', ids);
+    deleteRowsIn(sqlite, 'links', 'source_document_id', ids);
+    deleteRowsIn(sqlite, 'citations', 'document_id', ids);
     sqlite.exec('DELETE FROM graph_nodes; DELETE FROM graph_edges;');
 
     insertRows(sqlite, 'documents', [
@@ -380,18 +381,18 @@ function patchGraphDb(sqlite, graphDb, changedDocumentIds) {
       doc.id, doc.path, doc.title, doc.sourceHash || '', doc.mtimeMs, doc.size, doc.lineCount, doc.wordCount, doc.headingCount, doc.outgoingCount, doc.incomingCount, doc.snippet,
     ]), { replace: true });
     insertRows(sqlite, 'headings', ['id', 'document_id', 'slug', 'title', 'depth', 'line'], (graphDb.tables?.headings || [])
-      .filter((row) => changedDocumentIds.includes(row.documentId))
+      .filter((row) => changedDocumentIds.has(row.documentId))
       .map((row) => [row.id, row.documentId, row.slug, row.title, row.depth, row.line]));
     insertRows(sqlite, 'links', [
       'id', 'source_document_id', 'target_document_id', 'source_path', 'target_path', 'href', 'label', 'type', 'line', 'status', 'anchor',
     ], (graphDb.tables?.links || [])
-      .filter((row) => changedDocumentIds.includes(row.sourceDocumentId))
+      .filter((row) => changedDocumentIds.has(row.sourceDocumentId))
       .map((row) => [row.id, row.sourceDocumentId, row.targetDocumentId, row.sourcePath, row.targetPath, row.href, row.label, row.type, row.line, row.status, row.anchor]));
     insertRows(sqlite, 'citations', ['id', 'document_id', 'link_id', 'label', 'href', 'line', 'status'], (graphDb.tables?.citations || [])
-      .filter((row) => changedDocumentIds.includes(row.documentId))
+      .filter((row) => changedDocumentIds.has(row.documentId))
       .map((row) => [row.id, row.documentId, row.linkId, row.label, row.href, row.line, row.status]));
     insertSearchRows(sqlite, (graphDb.tables?.searchIndex || [])
-      .filter((row) => changedDocumentIds.includes(row.documentId)));
+      .filter((row) => changedDocumentIds.has(row.documentId)));
     insertRows(sqlite, 'graph_nodes', ['id', 'path', 'label', 'title', 'kind', 'weight', 'incoming_count', 'outgoing_count'], (graphDb.graph?.nodes || []).map((row) => [
       row.id, row.path, row.label, row.title, row.kind, row.weight, row.incomingCount, row.outgoingCount,
     ]));
@@ -549,13 +550,17 @@ function insertSearchRows(sqlite, rows) {
 }
 
 function deleteRowsIn(sqlite, table, column, values) {
-  if (!values.length) return;
-  const placeholders = values.map(() => '?').join(', ');
-  const statement = sqlite.prepare(`DELETE FROM ${table} WHERE ${column} IN (${placeholders})`);
-  try {
-    statement.run(values);
-  } finally {
-    statement.free();
+  // Bound each IN clause even when a large workspace is updated in one transaction.
+  const batchSize = 900;
+  for (let i = 0; i < values.length; i += batchSize) {
+    const batch = values.slice(i, i + batchSize);
+    const placeholders = batch.map(() => '?').join(', ');
+    const statement = sqlite.prepare(`DELETE FROM ${table} WHERE ${column} IN (${placeholders})`);
+    try {
+      statement.run(batch);
+    } finally {
+      statement.free();
+    }
   }
 }
 

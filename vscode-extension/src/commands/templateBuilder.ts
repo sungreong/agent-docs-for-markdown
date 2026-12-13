@@ -29,7 +29,7 @@ export async function openTemplateBuilderCommand(
     return;
   }
 
-  const panel = await createTemplateBuilderPanel(context, {
+  const panel = await createTemplateBuilderPanel({
     htmlFilePath,
     onGenerate: async (markdown: string) => {
       await handleGenerate(markdown, workspaceFolder);

@@ -78,7 +78,6 @@ const documentCss = await fs.readFile(new URL('../public/document.css', import.m
 assert(documentCss.includes('.template-cover.section-dark'), 'Dark cover CSS is missing');
 assert(documentCss.includes('background: var(--doc-inverse-bg)'), 'Dark cover/dark slide inverse background CSS is missing');
 
-const standalone = await fs.readFile(new URL('../public/core/export-standalone.js', import.meta.url), 'utf8');
-assert(standalone.includes("outline.classList.add('is-collapsed')"), 'Standalone slide outline should default to collapsed');
+// The responsive outline browser guard verifies the initial slide state and toggle.
 
 console.log('brand-design-integration ok');

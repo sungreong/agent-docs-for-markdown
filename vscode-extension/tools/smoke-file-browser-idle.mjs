@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import vm from 'node:vm';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const compiledPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist', 'providers', 'markdownFileTreeProvider.js');
+const source = await fs.readFile(compiledPath, 'utf8');
+const sourceRequire = createRequire(compiledPath);
+const moduleObject = { exports: {} };
+const sandbox = vm.createContext({ module: moduleObject, exports: moduleObject.exports, require: (id) => id === 'vscode' || id.startsWith('./') || id.startsWith('../') ? {} : sourceRequire(id), process, Buffer, setTimeout, clearTimeout, console });
+vm.runInContext(source, sandbox, { filename: compiledPath });
+const Provider = moduleObject.exports.MarkdownFileBrowserProvider;
+const provider = Object.create(Provider.prototype);
+let disposed = 0;
+provider.watcherDisposables = [{ dispose() { disposed += 1; } }, { dispose() { disposed += 1; } }];
+provider.viewVisible = true;
+provider.initialized = true;
+provider.tree = new Map([['folder', [{}]]]);
+provider.itemByPath = new Map([['file', {}]]);
+provider.roots = [{}];
+provider.metadataByPath = new Map([['file', {}]]);
+provider.folderSummaryByPath = new Map([['folder', {}]]);
+provider.lineCountCache = new Map([['file', {}]]);
+provider.allUris = [{}];
+provider.visibleCount = 1;
+provider.refreshRun = 0;
+
+provider.setViewVisible(false);
+assert.equal(disposed, 2, 'hiding the File Browser should dispose both file watchers');
+assert.equal(provider.watcherDisposables.length, 0);
+provider.clearHiddenCacheTimer();
+provider.releaseHiddenCache();
+assert.equal(provider.initialized, false, 'idle hidden browser should mark its index unloaded');
+assert.equal(provider.tree.size + provider.itemByPath.size + provider.metadataByPath.size + provider.folderSummaryByPath.size + provider.lineCountCache.size, 0, 'idle hidden browser should release file indexes');
+assert.equal(provider.allUris.length + provider.visibleCount + provider.roots.length, 0, 'idle hidden browser should release file lists');
+console.log('file browser idle smoke passed');

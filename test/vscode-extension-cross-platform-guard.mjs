@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 const extensionPackage = JSON.parse(await readFile(new URL('../vscode-extension/package.json', import.meta.url), 'utf8'));
 const extensionSource = await readFile(new URL('../vscode-extension/src/extension.ts', import.meta.url), 'utf8');
 const sourceGraphSource = await readFile(new URL('../vscode-extension/src/commands/sourceGraph.ts', import.meta.url), 'utf8');
+const sourceGraphRegistrationSource = await readFile(new URL('../vscode-extension/src/commands/sourceGraphRegistration.ts', import.meta.url), 'utf8');
 const sourceIgnoreSource = await readFile(new URL('../vscode-extension/src/utils/sourceIgnore.ts', import.meta.url), 'utf8');
 const fileBrowserProviderSource = await readFile(
   new URL('../vscode-extension/src/providers/markdownFileTreeProvider.ts', import.meta.url),
@@ -28,6 +29,22 @@ const exportSkillFolderSource = await readFile(
 const sourceGraphActivityIcon = await readFile(
   new URL('../vscode-extension/assets/activity-source-graph.svg', import.meta.url),
   'utf8',
+);
+
+const extensionReadmeImageUrls = [...extensionReadme.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)].map((match) => match[1]);
+for (const imageUrl of [
+  'https://raw.githubusercontent.com/sungreong/agent-docs-for-markdown/HEAD/vscode-extension/agent-docs-hero.png',
+  'https://raw.githubusercontent.com/sungreong/agent-docs-for-markdown/HEAD/vscode-extension/source-graph-multi-hop.png',
+  'https://raw.githubusercontent.com/sungreong/agent-docs-for-markdown/HEAD/vscode-extension/md-cleanup.png',
+]) {
+  assert(
+    extensionReadmeImageUrls.includes(imageUrl),
+    `VS Code Marketplace README should use an absolute raw GitHub image URL for ${imageUrl}`,
+  );
+}
+assert(
+  extensionReadmeImageUrls.every((imageUrl) => imageUrl.startsWith('https://raw.githubusercontent.com/')),
+  'VS Code Marketplace README images should not use repo-relative paths because Marketplace resolves them from the repository root',
 );
 
 const packagedFiles = new Set(extensionPackage.files || []);
@@ -157,6 +174,7 @@ for (const contextOnlyCommand of [
   'markdownAgentDocsFileBrowser.copyRelativePath',
   'markdownAgentDocsFileBrowser.copyFileName',
   'markdownAgentDocsFileBrowser.hideItem',
+  'markdownAgentDocsFileBrowser.addToSourceIgnore',
   'markdownAgentDocsFileBrowser.delete',
   'markdownAgentDocsFileBrowser.manageHidden',
 ]) {
@@ -215,7 +233,7 @@ assert(
   'Initialize Source Graph Workspace should be contributed as a command',
 );
 assert(
-  sourceGraphSource.includes("registerSourceGraphCommand('markdownAgentDocs.initializeSourceGraphWorkspace'"),
+  sourceGraphRegistrationSource.includes("'markdownAgentDocs.initializeSourceGraphWorkspace'"),
   'Initialize Source Graph Workspace should be registered',
 );
 assert(
@@ -274,6 +292,7 @@ assert(
     exportSkillFolderSource.includes('async function pickSkillWorkflow') &&
     exportSkillFolderSource.includes("label: 'Install recommended Manager + Writer skills'") &&
     exportSkillFolderSource.includes("const recommendedBundledSkillIds = new Set(['markdown-manager', 'markdown-writer'])") &&
+    exportSkillFolderSource.includes('markdown-writer includes integrated writing, deck, production, and HTML rendering references') &&
     exportSkillFolderSource.includes('function selectRecommendedBundledSkills') &&
     exportSkillFolderSource.includes('async function pickBundledInstallPlans') &&
     exportSkillFolderSource.includes('canPickMany: true') &&
@@ -290,11 +309,13 @@ assert(
     exportSkillFolderSource.includes('Choose a skill root folder such as .claude/skills') &&
     extensionReadme.includes('Install recommended Manager + Writer skills') &&
     extensionGuide.includes('Install recommended Manager + Writer skills') &&
+    extensionReadme.includes('markdown-writer/references') &&
+    extensionGuide.includes('markdown-writer/references') &&
     extensionReadme.includes('markdown-writer') &&
     extensionGuide.includes('markdown-writer') &&
     extensionReadme.includes('I am new to Agent Docs') &&
     extensionGuide.includes('usage-helper'),
-  'Skill install/export UX should lead with the recommended manager + writer install and guard against selecting individual skill folders',
+  'Skill install/export UX should lead with the recommended manager + writer install and keep writer references self-contained',
 );
 assert(
   extensionSource.includes('isSessionAlive(session)') &&
@@ -384,6 +405,17 @@ assert(
   'Agent Docs File Browser delete should use the selected tree item, stay inside the workspace, and move items to Trash',
 );
 assert(
+  extensionPackage.activationEvents?.includes('onCommand:markdownAgentDocsFileBrowser.addToSourceIgnore') &&
+    (extensionPackage.contributes?.commands || []).some((command) => command.command === 'markdownAgentDocsFileBrowser.addToSourceIgnore') &&
+    (extensionPackage.contributes?.menus?.['view/item/context'] || []).some(
+      (item) => item.command === 'markdownAgentDocsFileBrowser.addToSourceIgnore' && /viewItem == mdFolder/.test(item.when || ''),
+    ) &&
+    fileBrowserRegisterSource.includes("registerCommand('markdownAgentDocsFileBrowser.addToSourceIgnore'") &&
+    fileBrowserRegisterSource.includes('appendSourceIgnorePattern(workspaceFolder, pattern)') &&
+    fileBrowserRegisterSource.includes("executeCommand('markdownAgentDocs.updateSourceGraph')"),
+  'Agent Docs File Browser should add a selected folder to .mpsignore and refresh Source Graph',
+);
+assert(
   sourceGraphSource.includes('isSourceIgnoredUri') && sourceGraphSource.includes('MPS_IGNORE_FILE'),
   'Source Graph watcher should skip ignored markdown and rebuild when .mpsignore changes',
 );
@@ -399,8 +431,9 @@ for (const doc of [extensionGuide, extensionReadme]) {
   assert(
     doc.includes('Agent Docs: Install or Export Skills') &&
       doc.includes('Install recommended Manager + Writer skills') &&
+      doc.includes('markdown-writer/references') &&
       doc.includes('node .codex/skills/markdown-manager/scripts/source-graph.mjs search'),
-    'User docs should explain bundled Manager + Writer setup and installed manager CLI search',
+    'User docs should explain bundled Manager + Writer setup, writer references, and installed manager CLI search',
   );
   assert(
     doc.includes('markdown-manager') &&

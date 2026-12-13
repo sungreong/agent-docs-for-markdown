@@ -99,10 +99,14 @@ function scopeCssText(cssText = '', rootSelector = '.mps-embed-root') {
     }
 
     const block = source.slice(openIndex + 1, closeIndex);
-    const trimmedSelector = selector.trim();
+    // A comment before an at-rule is legal CSS. Ignore it for classification,
+    // otherwise it gets prefixed as a selector and disables the responsive rule.
+    const trimmedSelector = selector.replace(/\/\*[\s\S]*?\*\//g, '').trim();
     if (/^@(media|supports|container)\b/i.test(trimmedSelector)) {
       output += `${selector}{${scopeCssText(block, rootSelector)}}`;
-    } else if (/^@(font-face|keyframes|[-\w]+keyframes|page|property)\b/i.test(trimmedSelector)) {
+    } else if (/^@page\b/i.test(trimmedSelector)) {
+      // Page margins belong to the CMS host and cannot be namespaced.
+    } else if (/^@(font-face|keyframes|[-\w]+keyframes|property)\b/i.test(trimmedSelector)) {
       output += `${selector}{${block}}`;
     } else {
       const scopedSelector = splitSelectors(selector)
@@ -137,11 +141,31 @@ function buildOutlineHtml(items = []) {
 <aside class="export-outline" aria-label="Document outline">
   <div class="outline-head">
     <strong>Outline</strong>
-    <button type="button" data-outline-toggle>Hide</button>
+    <button type="button" data-outline-toggle aria-expanded="true" aria-controls="export-outline-links">Hide</button>
   </div>
   <div class="outline-current">Current: <span data-outline-current>Top</span></div>
-  <nav class="outline-links">${links}</nav>
+  <nav class="outline-links" id="export-outline-links">${links}</nav>
 </aside>`;
+}
+
+const TOC_NAV_PATTERN = /<nav class="md-toc[^"]*"[\s\S]*?<\/nav>/;
+const STUDIO_DOCUMENT_OPEN_PATTERN = /<div class="studio-document[^>]*>/;
+
+// Native details/summary wrapper so the table of contents works without JS.
+// Open/closed labels are swapped with CSS only.
+function buildCollapsibleToc(tocNavHtml, className) {
+  return `<details class="${className}" data-responsive-toc>
+<summary><span class="toc-label-closed">목차 펼치기</span><span class="toc-label-open">목차 접기</span></summary>
+${tocNavHtml}
+</details>`;
+}
+
+function insertAtDocumentStart(renderedHtml, snippet) {
+  const html = String(renderedHtml || '');
+  const open = STUDIO_DOCUMENT_OPEN_PATTERN.exec(html);
+  if (!open) return `${snippet}\n${html}`;
+  const end = open.index + open[0].length;
+  return `${html.slice(0, end)}\n${snippet}${html.slice(end)}`;
 }
 
 function buildStyleMenuHtml(appearanceOptions = {}) {
@@ -225,6 +249,51 @@ function buildEmbedEnhancementScript({ mermaid = true } = {}) {
     }, 1200);
   });
 
+  // Responsive TOC: default-open only when this root itself is wide (>= 980px).
+  // The user's choice is remembered per width bucket and is not overwritten by
+  // repeated observer callbacks.
+  const tocDetails = root.querySelector('details.mps-embed-toc');
+  if (tocDetails) {
+    // In-root jump so duplicate heading ids in other embeds cannot hijack the link.
+    tocDetails.addEventListener('click', (event) => {
+      const link = event.target && event.target.closest ? event.target.closest('a[href^="#"]') : null;
+      if (!link || !tocDetails.contains(link)) return;
+      let id = link.getAttribute('href').slice(1);
+      try { id = decodeURIComponent(id); } catch (_) {}
+      const target = Array.from(root.querySelectorAll('[id]')).find((node) => node.id === id);
+      if (!target || typeof target.scrollIntoView !== 'function') return;
+      event.preventDefault();
+      target.scrollIntoView({ block: 'start' });
+    });
+    if (typeof ResizeObserver === 'function') {
+      const saved = { narrow: false, wide: true };
+      let bucket = '';
+      let expectedOpen = null;
+      tocDetails.addEventListener('toggle', () => {
+        if (expectedOpen !== null && tocDetails.open === expectedOpen) {
+          expectedOpen = null;
+          return;
+        }
+        expectedOpen = null;
+        if (bucket) saved[bucket] = tocDetails.open;
+      });
+      const applyBucket = (width) => {
+        const next = width >= 980 ? 'wide' : 'narrow';
+        if (next === bucket) return;
+        bucket = next;
+        if (tocDetails.open !== saved[next]) {
+          expectedOpen = saved[next];
+          tocDetails.open = saved[next];
+        }
+      };
+      applyBucket(root.clientWidth);
+      new ResizeObserver((entries) => {
+        const entry = entries[entries.length - 1];
+        applyBucket(entry && entry.contentRect ? entry.contentRect.width : root.clientWidth);
+      }).observe(root);
+    }
+  }
+
   if (!${mermaid ? 'true' : 'false'}) return;
   const blocks = Array.from(root.querySelectorAll('.mermaid-block'));
   if (!blocks.length) return;
@@ -293,6 +362,8 @@ export function buildEmbeddableHtmlFragment({
   exportTarget = 'blog-embed',
   enableMermaid = true,
   exportWarnings = [],
+  tocHtml = '',
+  hostProvidesTitle = false,
 } = {}) {
   const normalizedTarget = exportTarget === 'fragment' ? 'fragment' : 'blog-embed';
   const rootClass = normalizedTarget === 'fragment' ? 'mps-embed-root mps-content-fragment' : 'mps-embed-root mps-blog-embed';
@@ -304,7 +375,33 @@ export function buildEmbeddableHtmlFragment({
     <ul>${warningItems.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>
   </aside>`
     : '';
-  const scopedCss = scopeCssText(cssText, '.mps-embed-root');
+  const embedCss = normalizedTarget === 'blog-embed'
+    ? String(cssText).replace(/@media\s*\(max-width:\s*([\d.]+(?:px|rem|em))\)/g, '@container mps-embed (max-width: $1)')
+    : cssText;
+  const scopedCss = scopeCssText(embedCss, '.mps-embed-root');
+  // Body TOC: blog-embed gets one collapsible in-flow TOC (reusing the rendered
+  // nav when the document is single-page); fragment keeps a static nav.
+  const tocSource = String(tocHtml || '').trim();
+  const existingTocNav = TOC_NAV_PATTERN.exec(String(renderedHtml || ''));
+  let embedBodyHtml = renderedHtml;
+  if (normalizedTarget === 'blog-embed' && hostProvidesTitle) {
+    // Only the leading document H1 belongs to the host. Keep a lightweight
+    // anchor so existing TOC/deep links remain valid, and retain all figures.
+    embedBodyHtml = String(embedBodyHtml).replace(/<h1\b([^>]*)>[\s\S]*?<\/h1>/i, (heading, attrs) => {
+      if (!/\bclass="[^"]*\bsection-heading\b/.test(attrs)) return heading;
+      const id = attrs.match(/\bid="([^"]*)"/);
+      return id ? `<span id="${id[1]}" class="mps-host-title-anchor" aria-hidden="true"></span>` : '';
+    });
+  }
+  if (normalizedTarget === 'blog-embed') {
+    if (existingTocNav) {
+      embedBodyHtml = String(embedBodyHtml).replace(TOC_NAV_PATTERN, () => buildCollapsibleToc(existingTocNav[0], 'mps-embed-toc'));
+    } else if (tocSource) {
+      embedBodyHtml = insertAtDocumentStart(embedBodyHtml, buildCollapsibleToc(tocSource, 'mps-embed-toc'));
+    }
+  } else if (!existingTocNav && tocSource) {
+    embedBodyHtml = insertAtDocumentStart(renderedHtml, tocSource);
+  }
   const forceStackCss =
     normalizedTarget === 'blog-embed'
       ? `
@@ -317,11 +414,78 @@ export function buildEmbeddableHtmlFragment({
 .mps-embed-root.mps-blog-embed .document-shell.is-paginated {
   display: grid;
   width: 100%;
-  max-width: min(980px, 100%);
+  max-width: 100%;
+  margin-inline: 0;
   min-width: 0;
   height: auto;
   gap: 20px;
   justify-items: stretch;
+}
+.mps-embed-root.mps-blog-embed .studio-document.appearance-reader .document-shell:not(.is-paginated) {
+  width: 100%;
+  max-width: 100%;
+  margin-inline: 0;
+}
+.mps-embed-root.mps-blog-embed .md-section {
+  float: none;
+  position: static;
+  width: auto;
+  max-width: 100%;
+  margin-left: 0;
+  margin-right: 0;
+  min-width: 0;
+}
+.mps-embed-root.mps-blog-embed .studio-document.appearance-reader .md-section,
+.mps-embed-root.mps-blog-embed .studio-document.appearance-reader .document-intro,
+.mps-embed-root.mps-blog-embed .studio-document.appearance-reader .md-toc {
+  padding-left: 0;
+  padding-right: 0;
+}
+.mps-embed-root.mps-blog-embed .section-heading,
+.mps-embed-root.mps-blog-embed .md-paragraph,
+.mps-embed-root.mps-blog-embed .md-blockquote,
+.mps-embed-root.mps-blog-embed .md-callout,
+.mps-embed-root.mps-blog-embed .md-list,
+.mps-embed-root.mps-blog-embed .md-figure,
+.mps-embed-root.mps-blog-embed .md-code,
+.mps-embed-root.mps-blog-embed .md-table-shell {
+  float: none;
+  position: static;
+  width: auto;
+  max-width: 100%;
+  margin-left: 0;
+  margin-right: auto;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.mps-embed-root.mps-blog-embed .md-blockquote {
+  clear: both;
+}
+.mps-embed-root.mps-blog-embed .md-code {
+  position: relative;
+}
+.mps-embed-root.mps-blog-embed .md-code pre {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+}
+.mps-embed-root.mps-blog-embed .md-table {
+  float: none;
+  width: 100%;
+  max-width: 100%;
+  margin-inline: 0;
+}
+.mps-embed-root.mps-blog-embed .md-figure img {
+  float: none;
+  position: static;
+  width: 100%;
+  margin-inline: 0;
+  max-width: 100%;
+  height: auto;
+}
+.mps-embed-root.mps-blog-embed .mps-host-title-anchor {
+  display: block;
+  height: 0;
 }
 .mps-embed-root.mps-blog-embed .document-shell.is-paginated .doc-page {
   display: grid;
@@ -355,6 +519,7 @@ export function buildEmbeddableHtmlFragment({
 }
 .mps-embed-root.mps-blog-embed .template-cover .section-heading.level-1 {
   font-size: clamp(2rem, 9vw, 3.5rem);
+  font-size: clamp(2rem, 9cqi, 3.5rem);
 }
 .mps-embed-root.mps-blog-embed .document-shell.is-paginated .doc-page-footer {
   display: none;
@@ -365,11 +530,11 @@ export function buildEmbeddableHtmlFragment({
     grid-template-columns: 1fr;
   }
   .mps-embed-root.mps-blog-embed .template-cover.section-dark {
-    padding: clamp(1.25rem, 6vw, 2rem) !important;
+    padding: clamp(1.25rem, 6cqi, 2rem) !important;
   }
   .mps-embed-root.mps-blog-embed .template-cover .section-heading.level-1,
   .mps-embed-root.mps-blog-embed .document-shell.is-paginated .section-heading.level-1 {
-    font-size: clamp(2rem, 10vw, 3rem);
+    font-size: clamp(2rem, 10cqi, 3rem);
   }
   .mps-embed-root.mps-blog-embed .cover-eyebrow {
     width: fit-content;
@@ -385,6 +550,7 @@ export function buildEmbeddableHtmlFragment({
 .mps-embed-root {
   box-sizing: border-box;
   container: mps-embed / inline-size;
+  width: 100%;
   max-width: 100%;
   min-width: 0;
   color: inherit;
@@ -399,6 +565,44 @@ export function buildEmbeddableHtmlFragment({
 .mps-embed-root video,
 .mps-embed-root canvas {
   max-width: 100%;
+}
+/* Host sticky/fixed header clearance for anchor jumps. Authors/hosts may set
+   --mps-host-header-offset (e.g. 80px) on the root or an ancestor. */
+.mps-embed-root [id] {
+  scroll-margin-block-start: calc(var(--mps-host-header-offset, 0px) + 12px);
+}
+.mps-embed-root .mps-embed-toc {
+  margin: 0 0 16px;
+  border: 1px solid rgba(148, 163, 184, 0.5);
+  border-radius: 8px;
+}
+.mps-embed-root .mps-embed-toc > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.mps-embed-root .mps-embed-toc .toc-label-open,
+.mps-embed-root .mps-embed-toc[open] .toc-label-closed {
+  display: none;
+}
+.mps-embed-root .mps-embed-toc[open] .toc-label-open {
+  display: inline;
+}
+.mps-embed-root .mps-embed-toc .md-toc {
+  margin: 0;
+  border: 0;
+  border-top: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 0;
+  box-shadow: none;
+  padding: 8px 14px 12px;
+}
+.mps-embed-root .mps-embed-toc .md-toc a {
+  display: inline-block;
+  overflow-wrap: anywhere;
+  padding-block: 4px;
 }
 .mps-embed-root .mps-embed-warning {
   margin: 0 0 16px;
@@ -417,9 +621,9 @@ export function buildEmbeddableHtmlFragment({
 ${scopedCss}
 ${forceStackCss}
 </style>
-<div class="${rootClass}" data-md-studio-export-target="${escapeHtml(normalizedTarget)}">
+<div class="${rootClass}" data-md-studio-export-target="${escapeHtml(normalizedTarget)}" data-host-provides-title="${normalizedTarget === 'blog-embed' && hostProvidesTitle ? 'true' : 'false'}">
 ${warningHtml}
-${renderedHtml}
+${embedBodyHtml}
 </div>${normalizedTarget === 'blog-embed' ? `\n<script>\n${buildEmbedEnhancementScript({ mermaid: enableMermaid })}\n</script>` : ''}`;
 }
 
@@ -581,11 +785,33 @@ function buildEnhancementScript({ mermaid = true, appearanceOptions = {} } = {})
     const outlineCurrent = outline ? outline.querySelector('[data-outline-current]') : null;
     const outlineLinks = outline ? Array.from(outline.querySelectorAll('[data-outline-id]')) : [];
     const outlineToggle = outline ? outline.querySelector('[data-outline-toggle]') : null;
+    const requestedHash = window.location.hash;
+    const setOutlineCollapsed = (collapsed) => {
+      if (!outline) return;
+      outline.classList.toggle('is-collapsed', collapsed);
+      if (outlineToggle) {
+        outlineToggle.textContent = collapsed ? 'Show' : 'Hide';
+        outlineToggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      }
+      if (nav) updateScale();
+    };
     if (outlineToggle && outline) {
       outlineToggle.addEventListener('click', () => {
-        const collapsed = outline.classList.toggle('is-collapsed');
-        outlineToggle.textContent = collapsed ? 'Show' : 'Hide';
+        setOutlineCollapsed(!outline.classList.contains('is-collapsed'));
       });
+    }
+    // Below 980px the fixed outline is hidden by CSS and replaced by the in-flow
+    // details TOC. Keep focus from being stranded inside the hidden sidebar.
+    const inlineToc = document.querySelector('.export-inline-toc');
+    if (outline && inlineToc && window.matchMedia) {
+      const narrowQuery = window.matchMedia('(max-width: 979px)');
+      const moveFocusOutOfOutline = () => {
+        if (!narrowQuery.matches || !outline.contains(document.activeElement)) return;
+        const summary = inlineToc.querySelector('summary');
+        if (summary && typeof summary.focus === 'function') summary.focus();
+      };
+      if (typeof narrowQuery.addEventListener === 'function') narrowQuery.addEventListener('change', moveFocusOutOfOutline);
+      else if (typeof narrowQuery.addListener === 'function') narrowQuery.addListener(moveFocusOutOfOutline);
     }
 
     const setActiveOutline = (sectionId) => {
@@ -617,6 +843,8 @@ function buildEnhancementScript({ mermaid = true, appearanceOptions = {} } = {})
     let count = null;
     let observer = null;
     let zoomLevel = null;
+    let userStackPreference = null;
+    let externalModeManaged = false;
     let autoFitScale = 1;
     let autoFillScale = 1;
     let autoZoomMode = 'fit';
@@ -781,15 +1009,15 @@ function buildEnhancementScript({ mermaid = true, appearanceOptions = {} } = {})
     function updateScale() {
       if (!rootDocument) return;
       const isStacked = document.body.classList.contains('export-stacked');
-      const basePadding = parseFloat(getComputedStyle(document.body).paddingLeft || '0');
-      const bodyPadding = basePadding * 2;
+      const bodyStyle = getComputedStyle(document.body);
+      const bodyPadding = parseFloat(bodyStyle.paddingLeft || '0') + parseFloat(bodyStyle.paddingRight || '0');
       const navHeight = 60;
       const availableWidth = Math.max(120, window.innerWidth - bodyPadding - 8);
 
       if (isStacked) {
         autoFillScale = 1;
         if (autoZoomMode === 'fill') autoZoomMode = 'fit';
-        const scale = zoomLevel != null ? zoomLevel : 1;
+        const scale = document.body.classList.contains('viewer-chrome-hidden') ? 1 : (zoomLevel != null ? zoomLevel : 1);
         document.documentElement.style.setProperty('--stacked-zoom', String(scale));
         rootDocument.style.removeProperty('--page-scale');
         document.body.classList.remove('export-slides-overflow');
@@ -809,7 +1037,12 @@ function buildEnhancementScript({ mermaid = true, appearanceOptions = {} } = {})
         updateZoomDisplay();
         return;
       }
-      const availableHeight = Math.max(120, window.innerHeight - navHeight - 40);
+      const tocHeight = inlineToc && getComputedStyle(inlineToc).display !== 'none'
+        ? inlineToc.getBoundingClientRect().height + 16 : 0;
+      const styleMenu = document.querySelector('.export-style-menu');
+      const menuHeight = styleMenu && getComputedStyle(styleMenu).position !== 'fixed' && getComputedStyle(styleMenu).display !== 'none'
+        ? styleMenu.getBoundingClientRect().height + 12 : 0;
+      const availableHeight = Math.max(120, window.innerHeight - navHeight - 40 - tocHeight - menuHeight);
       const fitScale = Math.min(1, availableWidth / width, availableHeight / height);
       autoFitScale = Number.isFinite(fitScale) && fitScale > 0 ? fitScale : 1;
       autoFillScale = clampZoom(availableWidth / Math.max(1, width));
@@ -895,15 +1128,24 @@ function buildEnhancementScript({ mermaid = true, appearanceOptions = {} } = {})
     }
 
     function shouldUseStackForViewport() {
-      return window.matchMedia && window.matchMedia('(max-width: 680px)').matches;
+      return document.body.classList.contains('viewer-chrome-hidden') || (window.matchMedia && window.matchMedia('(max-width: 680px)').matches);
     }
 
     function adaptModeToViewport() {
-      if (pages.length < 2) return;
-      if (shouldUseStackForViewport() && !document.body.classList.contains('export-stacked')) {
-        switchMode(true);
-      }
+      if (pages.length < 2 || externalModeManaged) return;
+      const stacked = document.body.classList.contains('viewer-chrome-hidden') || (userStackPreference == null ? shouldUseStackForViewport() : userStackPreference);
+      if (stacked !== document.body.classList.contains('export-stacked')) switchMode(stacked);
     }
+
+    // A VS Code preview has its own preferred-mode policy. Let that bridge own
+    // automatic transitions instead of competing with the standalone threshold.
+    window.addEventListener('agentDocsSetViewMode', (event) => {
+      if (!event.detail || typeof event.detail.stacked !== 'boolean') return;
+      externalModeManaged = true;
+      if (pages.length > 1 && event.detail.stacked !== document.body.classList.contains('export-stacked')) {
+        switchMode(event.detail.stacked);
+      }
+    });
 
     nav = document.createElement('div');
     nav.className = 'export-slide-nav';
@@ -934,7 +1176,8 @@ function buildEnhancementScript({ mermaid = true, appearanceOptions = {} } = {})
     prev.addEventListener('click', () => move(-1));
     next.addEventListener('click', () => move(1));
     toggle.addEventListener('click', () => {
-      switchMode(!document.body.classList.contains('export-stacked'));
+      userStackPreference = !document.body.classList.contains('export-stacked');
+      switchMode(userStackPreference);
     });
     zoomInBtn.addEventListener('click', zoomIn);
     zoomOutBtn.addEventListener('click', zoomOut);
@@ -944,10 +1187,7 @@ function buildEnhancementScript({ mermaid = true, appearanceOptions = {} } = {})
     if (pages.length >= 2) {
       document.body.classList.add('has-js-slides');
       switchMode(shouldUseStackForViewport());
-      if (outline) {
-        outline.classList.add('is-collapsed');
-        if (outlineToggle) outlineToggle.textContent = 'Show';
-      }
+      setOutlineCollapsed(true);
     } else {
       switchMode(true);
     }
@@ -976,22 +1216,27 @@ function buildEnhancementScript({ mermaid = true, appearanceOptions = {} } = {})
     });
 
     document.addEventListener('click', (event) => {
-      const link = event.target && event.target.closest ? event.target.closest('a[href^="#page-"]') : null;
+      const link = event.target && event.target.closest ? event.target.closest('a[href^="#"]') : null;
       if (!link) return;
+      if (!link.closest('.md-toc') && !link.getAttribute('href').startsWith('#page-')) return;
       const href = String(link.getAttribute('href') || '').trim();
       const hashId = decodeHashValue(href);
-      const pageIndex = resolvePageIndexFromId(hashId);
-      if (pageIndex < 0) return;
+      const target = resolveOutlineTarget(hashId);
+      const pageIndex = target ? pages.indexOf(target.closest('.doc-page')) : resolvePageIndexFromId(hashId);
+      if (!target && pageIndex < 0) return;
       event.preventDefault();
       if (document.body.classList.contains('export-stacked')) {
-        const targetPage = pages[pageIndex];
+        const targetPage = target || pages[pageIndex];
         if (targetPage && typeof targetPage.scrollIntoView === 'function') {
           targetPage.scrollIntoView({ behavior: scrollBehavior, block: 'start' });
         }
-        updateHash((targetPage && targetPage.id) || hashId);
+        updateHash(hashId);
         return;
       }
-      goToPage(pageIndex);
+      if (pageIndex >= 0) goToPage(pageIndex);
+      if (target) target.scrollIntoView({ behavior: 'auto', block: 'start' });
+      setActiveOutline(hashId);
+      updateHash(hashId);
     });
 
     const copyTextWithFallback = async (text) => {
@@ -1041,6 +1286,7 @@ function buildEnhancementScript({ mermaid = true, appearanceOptions = {} } = {})
     });
 
     window.addEventListener('keydown', (event) => {
+      if (document.body.classList.contains('viewer-chrome-hidden')) return;
       const ctrl = event.ctrlKey || event.metaKey;
       if (ctrl && (event.key === '=' || event.key === '+')) {
         event.preventDefault();
@@ -1078,9 +1324,17 @@ function buildEnhancementScript({ mermaid = true, appearanceOptions = {} } = {})
       adaptModeToViewport();
       updateScale();
     });
+    window.addEventListener('agentDocsAppearanceChanged', () => {
+      if (document.body.classList.contains('viewer-chrome-hidden')) switchMode(true);
+      else adaptModeToViewport();
+      updateScale();
+    });
+    if (inlineToc) inlineToc.addEventListener('toggle', updateScale);
+    const flowStyleMenu = document.querySelector('.export-style-menu');
+    if (flowStyleMenu) flowStyleMenu.addEventListener('toggle', updateScale);
 
     setActiveOutline(currentSectionFromPage(pages[index] || null));
-    let initialHash = decodeHashValue(window.location.hash || '');
+    let initialHash = decodeHashValue(requestedHash || '');
     if (initialHash) {
       const pageIndex = resolvePageIndexFromId(initialHash);
       if (pageIndex >= 0) {
@@ -1098,10 +1352,10 @@ function buildEnhancementScript({ mermaid = true, appearanceOptions = {} } = {})
         if (target) {
           if (pages.length > 1 && !document.body.classList.contains('export-stacked') && resolved.pageIndex >= 0) {
             goToPage(resolved.pageIndex);
-          } else {
-            target.scrollIntoView({ behavior: 'auto', block: 'start' });
-            setActiveOutline(initialHash);
           }
+          target.scrollIntoView({ behavior: 'auto', block: 'start' });
+          setActiveOutline(initialHash);
+          updateHash(initialHash);
         }
       }
     }
@@ -1109,9 +1363,13 @@ function buildEnhancementScript({ mermaid = true, appearanceOptions = {} } = {})
     window.addEventListener('hashchange', () => {
       const hashId = decodeHashValue(window.location.hash || '');
       if (!hashId || document.body.classList.contains('export-stacked')) return;
-      const pageIndex = resolvePageIndexFromId(hashId);
+      const target = resolveOutlineTarget(hashId);
+      const pageIndex = target ? pages.indexOf(target.closest('.doc-page')) : resolvePageIndexFromId(hashId);
       if (pageIndex >= 0) {
         goToPage(pageIndex);
+        if (target) target.scrollIntoView({ behavior: 'auto', block: 'start' });
+        setActiveOutline(hashId);
+        updateHash(hashId);
       }
     });
 
@@ -1189,11 +1447,17 @@ export function buildStandaloneHtmlDocument({
   cssText = '',
   pageCount = 0,
   outlineItems = [],
+  tocHtml = '',
   enableMermaid = true,
   exportWarnings = [],
   appearance = {},
 } = {}) {
   const normalizedAppearance = normalizeAppearanceOptions(appearance);
+  const tocNav = TOC_NAV_PATTERN.exec(String(renderedHtml || ''));
+  const inlineTocSource = String(tocHtml || '').trim() || (tocNav ? tocNav[0] : '');
+  const bodyRenderedHtml = inlineTocSource
+    ? insertAtDocumentStart(renderedHtml, buildCollapsibleToc(inlineTocSource, 'export-inline-toc'))
+    : renderedHtml;
   const bodyAttrs = buildAppearanceBodyAttributes(normalizedAppearance);
   const bodyClass = bodyAttrs.className ? ` class="${escapeHtml(bodyAttrs.className)}"` : '';
   const bodyData = bodyAttrs.attrs ? ` ${bodyAttrs.attrs}` : '';
@@ -1347,7 +1611,7 @@ export function buildStandaloneHtmlDocument({
       background: #ddc49e;
     }
     body.export-slides .studio-document {
-      width: min(96vw, var(--page-width, ${DEFAULT_PAGE_WIDTH}));
+      width: min(100%, var(--page-width, ${DEFAULT_PAGE_WIDTH}));
       height: auto;
     }
     body.export-slides .document-shell.is-paginated {
@@ -1367,6 +1631,8 @@ export function buildStandaloneHtmlDocument({
       grid-template-rows: minmax(0, 1fr) auto;
       transform-origin: top center;
       transform: scale(var(--page-scale, 1));
+      margin-left: calc((100% - var(--page-width, ${DEFAULT_PAGE_WIDTH})) / 2);
+      margin-right: 0;
     }
     body.export-slides .doc-page-inner {
       height: 100%;
@@ -1605,6 +1871,68 @@ export function buildStandaloneHtmlDocument({
     .export-outline.is-collapsed .outline-links {
       display: none;
     }
+    .export-inline-toc {
+      display: none;
+      margin: 0 0 16px;
+      border: 1px solid rgba(191, 203, 222, 0.8);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.94);
+      color: #1e293b;
+    }
+    .export-inline-toc > summary {
+      display: flex;
+      align-items: center;
+      min-height: 44px;
+      padding: 0 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .export-inline-toc > summary:focus-visible {
+      outline: 2px solid #3a63d6;
+      outline-offset: 2px;
+    }
+    .export-inline-toc .toc-label-open,
+    .export-inline-toc[open] .toc-label-closed {
+      display: none;
+    }
+    .export-inline-toc[open] .toc-label-open {
+      display: inline;
+    }
+    .export-inline-toc .md-toc {
+      margin: 0;
+      border: 0;
+      border-top: 1px solid rgba(191, 203, 222, 0.6);
+      border-radius: 0;
+      box-shadow: none;
+      padding: 8px 14px 12px;
+    }
+    .export-inline-toc .md-toc a {
+      display: inline-block;
+      overflow-wrap: anywhere;
+      padding-block: 4px;
+    }
+    @media (min-width: 980px) {
+      body:not(.viewer-chrome-hidden):has(.export-outline:not(.is-collapsed)) {
+        padding-right: calc(min(260px, 28vw) + 58px);
+      }
+      body.viewer-chrome-minimal:has(.export-outline:not(.is-collapsed)) {
+        padding-right: 216px;
+      }
+      body.viewer-chrome-hidden {
+        padding-right: 24px;
+      }
+    }
+    @media (max-width: 979px) {
+      .export-outline {
+        display: none;
+      }
+      .export-inline-toc {
+        display: block;
+      }
+      body:has(.export-inline-toc) .studio-document .md-toc:not(.export-inline-toc .md-toc) {
+        display: none;
+      }
+    }
     .export-warning {
       position: fixed;
       left: 16px;
@@ -1633,7 +1961,7 @@ export function buildStandaloneHtmlDocument({
     body.export-stacked {
       background: #edf2f9;
       display: block;
-      padding: 24px 24px 84px;
+      padding: 24px 24px var(--viewer-bottom-padding, 84px);
     }
     body.export-stacked.appearance-bg-transparent,
     body.export-stacked.appearance-bg-mist {
@@ -1688,6 +2016,10 @@ export function buildStandaloneHtmlDocument({
       width: calc(100% / var(--stacked-zoom, 1));
       height: auto;
     }
+    body.viewer-chrome-hidden.export-stacked .studio-document {
+      width: 100%;
+      transform: none;
+    }
     body.export-stacked .document-shell.is-paginated {
       display: grid;
       max-width: 980px;
@@ -1730,6 +2062,10 @@ export function buildStandaloneHtmlDocument({
     body.viewer-chrome-minimal .export-slide-nav {
       opacity: 0.72;
     }
+    body.viewer-chrome-hidden {
+      --viewer-bottom-padding: 24px;
+    }
+    body.viewer-chrome-hidden .export-style-menu,
     body.viewer-chrome-hidden .export-outline,
     body.viewer-chrome-hidden .export-slide-nav,
     body.viewer-chrome-hidden .export-fallback-nav,
@@ -1814,11 +2150,30 @@ export function buildStandaloneHtmlDocument({
         font-size: 12px;
       }
     }
+    @media screen and (max-width: 979px) {
+      body.export-slides {
+        flex-direction: column;
+        justify-content: flex-start;
+      }
+      body.export-stacked:not(.viewer-chrome-hidden) {
+        padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+      }
+      .export-style-menu {
+        position: relative;
+        top: auto;
+        left: auto;
+        align-self: flex-start;
+        width: min(320px, 100%);
+        max-width: 100%;
+        margin-bottom: 12px;
+        z-index: auto;
+      }
+    }
   </style>
 </head>
 <body${bodyClass}${bodyData}>
-${renderedHtml}
 ${styleMenuHtml}
+${bodyRenderedHtml}
 ${fallbackNav}
 ${outlineHtml}
 ${warningHtml}

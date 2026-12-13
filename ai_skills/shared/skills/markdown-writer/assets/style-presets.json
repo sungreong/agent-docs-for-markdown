@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "defaultProfile": "technical-reference",
+  "profiles": [
+    {
+      "id": "technical-reference",
+      "label": "Technical Reference",
+      "useWhen": "API, architecture, setup, operations, or dense implementation documentation",
+      "signals": ["api", "architecture", "reference", "technical", "implementation", "setup", "configuration", "아키텍처", "기술", "설정", "구현", "레퍼런스"],
+      "signature": {"id":"blueprint","label":"Blueprint map","cue":"Precise rules, architecture, and implementation evidence","recommendedClasses":["safe-zone","evidence-ledger"]},
+      "template": "assets/templates/technical-reference.md",
+      "frontmatter": {"theme":"report","intent":"reference","appearance":"reader","appearanceBackground":"plain","appearanceFont":{"ko":"noto-kr","en":"source-sans"},"appearanceRadius":"none","appearanceFrame":"lines","viewerChrome":"minimal","toc":true,"tocDepth":3,"tocStyle":"flat"}
+    },
+    {
+      "id": "code-review",
+      "label": "Code Review",
+      "useWhen": "Change review, defects, severity, risk, and remediation",
+      "signals": ["code review", "pull request", "diff", "regression", "severity", "bug", "review findings", "코드 리뷰", "변경 검토", "결함", "회귀", "위험"],
+      "signature": {"id":"risk-ledger","label":"Risk ledger","cue":"Verdict, severity, evidence, and required remediation","recommendedClasses":["priority-strip","evidence-ledger"]},
+      "template": "assets/templates/code-review.md",
+      "frontmatter": {"theme":"charcoal","intent":"reference","appearance":"clean","appearanceBackground":"cloud","appearanceFont":{"ko":"noto-kr","en":"segoe"},"appearanceRadius":"none","appearanceFrame":"lines","viewerChrome":"minimal","toc":true,"tocDepth":3,"tocStyle":"flat"}
+    },
+    {
+      "id": "research-review",
+      "label": "Research Review",
+      "useWhen": "Literature review, source comparison, benchmark interpretation, or evidence synthesis",
+      "signals": ["research", "literature", "study", "evidence", "benchmark", "sources", "survey", "리서치", "연구", "근거", "출처", "벤치마크", "비교 분석"],
+      "signature": {"id":"evidence-map","label":"Evidence map","cue":"Source strength, synthesis, and uncertainty","recommendedClasses":["evidence-ledger","compare"]},
+      "template": "assets/templates/research-review.md",
+      "frontmatter": {"theme":"paper","intent":"report","appearance":"reader","appearanceBackground":"ivory","appearanceFont":{"ko":"noto-kr","en":"georgia"},"appearanceRadius":"soft","appearanceFrame":"none","viewerChrome":"minimal","toc":true,"tocDepth":3,"tocStyle":"flat"}
+    },
+    {
+      "id": "product-review",
+      "label": "Product Review",
+      "useWhen": "Product, service, or tool evaluation with criteria and recommendation",
+      "signals": ["product review", "evaluation", "comparison", "pros and cons", "recommendation", "benchmark apps", "제품 리뷰", "서비스 비교", "장단점", "추천", "평가"],
+      "signature": {"id":"tradeoff-lens","label":"Tradeoff lens","cue":"Criteria, alternatives, strengths, and recommendation","recommendedClasses":["compare","feature-grid"]},
+      "template": "assets/templates/product-review.md",
+      "frontmatter": {"theme":"editorial","intent":"report","appearance":"reader","appearanceBackground":"ivory","appearanceFont":{"ko":"noto-kr","en":"palatino"},"appearanceRadius":"soft","appearanceFrame":"none","viewerChrome":"minimal","toc":true,"tocDepth":3,"tocStyle":"flat"}
+    },
+    {
+      "id": "executive-report",
+      "label": "Executive Report",
+      "useWhen": "Leadership summary, business decision, status, or strategic recommendation",
+      "signals": ["executive", "leadership", "strategy", "business report", "decision", "kpi", "임원", "경영", "전략", "의사결정", "성과", "보고서"],
+      "signature": {"id":"decision-first","label":"Decision first","cue":"Decision, impact, options, owner, and next action","recommendedClasses":["priority-strip","stats"]},
+      "template": "assets/templates/executive-report.md",
+      "frontmatter": {"theme":"executive","intent":"report","appearance":"clean","appearanceBackground":"plain","appearanceFont":{"ko":"noto-kr","en":"aptos"},"appearanceRadius":"soft","appearanceFrame":"lines","viewerChrome":"minimal","toc":true,"tocDepth":2,"tocStyle":"flat"}
+    },
+    {
+      "id": "data-analysis",
+      "label": "Data Analysis",
+      "useWhen": "Quantitative findings, metrics, charts, tables, and methodology",
+      "signals": ["analysis", "dataset", "metrics", "statistics", "chart", "quantitative", "데이터", "지표", "통계", "분석", "차트", "실험 결과"],
+      "signature": {"id":"metric-grid","label":"Metric grid","cue":"Quantitative findings, method, and limitations","recommendedClasses":["stats","evidence-ledger"]},
+      "template": "assets/templates/data-analysis.md",
+      "frontmatter": {"theme":"ocean","intent":"report","appearance":"clean","appearanceBackground":"plain","appearanceFont":{"ko":"noto-kr","en":"source-sans"},"appearanceRadius":"soft","appearanceFrame":"lines","viewerChrome":"minimal","toc":true,"tocDepth":3,"tocStyle":"flat"}
+    },
+    {
+      "id": "tutorial",
+      "label": "Tutorial",
+      "useWhen": "Step-by-step learning, onboarding, workshop, or runnable guide",
+      "signals": ["tutorial", "guide", "step by step", "how to", "workshop", "quickstart", "튜토리얼", "가이드", "단계별", "실습", "따라하기", "빠른 시작"],
+      "signature": {"id":"guided-steps","label":"Guided steps","cue":"Milestones, runnable examples, checks, and recovery","recommendedClasses":["timeline","safe-zone"]},
+      "template": "assets/templates/tutorial.md",
+      "frontmatter": {"theme":"workshop","intent":"narrative","appearance":"reader","appearanceBackground":"frost","appearanceFont":{"ko":"noto-kr","en":"source-sans"},"appearanceRadius":"soft","appearanceFrame":"none","viewerChrome":"minimal","toc":true,"tocDepth":3,"tocStyle":"flat"}
+    },
+    {
+      "id": "editorial-blog",
+      "label": "Editorial Blog",
+      "useWhen": "Narrative article, essay, case study, or long-form technical blog",
+      "signals": ["blog", "article", "essay", "story", "case study", "narrative", "블로그", "아티클", "에세이", "이야기", "사례", "회고 글"],
+      "signature": {"id":"reading-arc","label":"Reading arc","cue":"Opening tension, narrative flow, and practical takeaway","recommendedClasses":["briefing-lead","safe-zone"]},
+      "template": "assets/templates/editorial-blog.md",
+      "frontmatter": {"theme":"paper","intent":"narrative","appearance":"reader","appearanceBackground":"linen","appearanceFont":{"ko":"noto-kr","en":"georgia"},"appearanceRadius":"soft","appearanceFrame":"none","viewerChrome":"hidden","toc":true,"tocDepth":3,"tocStyle":"flat"}
+    },
+    {
+      "id": "incident-postmortem",
+      "label": "Incident Postmortem",
+      "useWhen": "Incident timeline, impact, root cause, contributing factors, and actions",
+      "signals": ["incident", "postmortem", "outage", "root cause", "timeline", "corrective action", "장애", "사후 분석", "근본 원인", "타임라인", "재발 방지"],
+      "signature": {"id":"incident-rail","label":"Incident rail","cue":"Impact, timeline, root cause, and corrective action","recommendedClasses":["timeline","priority-strip"]},
+      "template": "assets/templates/incident-postmortem.md",
+      "frontmatter": {"theme":"charcoal","intent":"reference","appearance":"clean","appearanceBackground":"cloud","appearanceFont":{"ko":"noto-kr","en":"source-sans"},"appearanceRadius":"none","appearanceFrame":"lines","viewerChrome":"minimal","toc":true,"tocDepth":3,"tocStyle":"flat"}
+    },
+    {
+      "id": "decision-record",
+      "label": "Decision Record",
+      "useWhen": "ADR, RFC decision, alternatives, consequences, and status",
+      "signals": ["adr", "rfc", "decision record", "alternatives", "consequences", "tradeoff", "결정 기록", "대안", "트레이드오프", "결론", "상태"],
+      "signature": {"id":"decision-frame","label":"Decision frame","cue":"Status, decision, alternatives, and consequences","recommendedClasses":["compare","priority-strip"]},
+      "template": "assets/templates/decision-record.md",
+      "frontmatter": {"theme":"mono","intent":"reference","appearance":"flat","appearanceBackground":"plain","appearanceFont":{"ko":"noto-kr","en":"segoe"},"appearanceRadius":"none","appearanceFrame":"lines","viewerChrome":"minimal","toc":true,"tocDepth":2,"tocStyle":"flat"}
+    },
+    {
+      "id": "proposal-pitch",
+      "label": "Proposal Pitch",
+      "useWhen": "Persuasive proposal with problem, solution, proof, plan, and next action",
+      "signals": ["proposal", "pitch", "business case", "solution", "roadmap", "investment", "제안", "피치", "사업 계획", "해결책", "로드맵", "승인"],
+      "signature": {"id":"persuasion-arc","label":"Persuasion arc","cue":"Problem, proof, solution, plan, and explicit ask","recommendedClasses":["problem-statement","big-number-hero"]},
+      "template": "assets/templates/proposal-pitch.md",
+      "frontmatter": {"theme":"conference","intent":"pitch","appearance":"clean","appearanceBackground":"plain","appearanceFont":{"ko":"noto-kr","en":"montserrat"},"appearanceRadius":"soft","appearanceFrame":"none","viewerChrome":"minimal","toc":false,"tocDepth":2,"tocStyle":"flat"}
+    },
+    {
+      "id": "meeting-brief",
+      "label": "Meeting Brief",
+      "useWhen": "Agenda, decisions, owners, follow-ups, and compact meeting context",
+      "signals": ["meeting", "agenda", "minutes", "action items", "owners", "follow up", "회의", "안건", "회의록", "담당자", "후속 조치", "액션 아이템"],
+      "signature": {"id":"action-board","label":"Action board","cue":"Agenda, decisions, owners, due dates, and open questions","recommendedClasses":["priority-strip","evidence-ledger"]},
+      "template": "assets/templates/meeting-brief.md",
+      "frontmatter": {"theme":"report","intent":"report","appearance":"clean","appearanceBackground":"plain","appearanceFont":{"ko":"noto-kr","en":"aptos"},"appearanceRadius":"soft","appearanceFrame":"lines","viewerChrome":"minimal","toc":false,"tocDepth":2,"tocStyle":"flat"}
+    }
+  ]
+}

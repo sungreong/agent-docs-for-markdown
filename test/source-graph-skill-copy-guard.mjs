@@ -1,4 +1,5 @@
 ﻿import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 
 const skillFiles = [
@@ -73,6 +74,9 @@ async function assertCopiesMatch(paths, label) {
   const [canonicalPath, ...copyPaths] = paths;
   const canonical = await readNormalized(canonicalPath);
   for (const copyPath of copyPaths) {
+    // Local agent installs are optional. If installed, both files must match.
+    const local = copyPath.match(/^\.(?:agents|codex)\/skills\/markdown-workspace-search\//);
+    if (local && !existsSync(new URL('../' + local[0], import.meta.url))) continue;
     assert.equal(await readNormalized(copyPath), canonical, `${label} drifted between ${canonicalPath} and ${copyPath}`);
   }
 }

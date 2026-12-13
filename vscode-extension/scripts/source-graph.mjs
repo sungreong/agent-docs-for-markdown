@@ -110,6 +110,11 @@ async function main(argv = process.argv.slice(2)) {
     else process.stdout.write(`Source graph file update applied: ${resolveDbPath(args)}\n`);
     return;
   }
+  if (command === 'sync') {
+    await syncSourceGraph(args);
+    process.stdout.write('Source graph checked\n');
+    return;
+  }
   if (command === 'search') {
     if (canUseFastSqliteSearch(args)) {
       const results = await searchSourceGraphDocumentsFast(args);
@@ -892,6 +897,22 @@ async function ensureSqliteGraphForFastSearch(args = {}, root = path.resolve(Str
   }
 }
 
+async function syncSourceGraph(args = {}) {
+  const root = path.resolve(String(args.root || process.cwd()));
+  const dbPath = resolveDbPath(args, root);
+  const dbStat = await fs.stat(dbPath).catch(() => null);
+  if (dbStat) {
+    for (const ignoreFile of MPS_IGNORE_FILES) {
+      const ignoreStat = await fs.stat(path.join(root, ignoreFile)).catch(() => null);
+      if (ignoreStat && ignoreStat.mtimeMs > dbStat.mtimeMs) {
+        await updateGraph(args);
+        return;
+      }
+    }
+  }
+  await ensureSqliteGraphForFastSearch({ ...args, freshnessMs: 0 }, root);
+}
+
 function canUseFastSqliteSearch(args = {}) {
   return !shouldIncludeHeadings(args) && !getSearchLinksDepth(args);
 }
@@ -1266,6 +1287,7 @@ function printHelp() {
 Usage:
   node scripts/source-graph.mjs update [--root <workspace>] [--db .mps/source-graph.sqlite]
   node scripts/source-graph.mjs update-file --path <relative.md>
+  node scripts/source-graph.mjs sync [--root <workspace>]
   node scripts/source-graph.mjs search --query <text> [--mode body|file] [--limit 20] [--compact] [--output <path>] [--include-links] [--links-depth 1] [--include-headings] [--include-copies]
   node scripts/source-graph.mjs neighbors --path <relative.md> [--depth 1]
   node scripts/source-graph.mjs related --path <relative.md> [--limit 10] [--compact] [--output <path>] [--include-headings] [--include-copies]

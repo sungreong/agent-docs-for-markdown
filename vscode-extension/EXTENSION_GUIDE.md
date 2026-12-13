@@ -16,7 +16,7 @@ npm run package:vsix
 ### Install
 
 ```bash
-code --install-extension .\markdown-agent-docs-0.1.59.vsix --force
+code --install-extension .\markdown-agent-docs-0.1.71.vsix --force
 ```
 
 ### Basic Usage
@@ -117,7 +117,7 @@ Source Graph is the document-link index for one VS Code workspace. It creates `.
 3. Run `Agent Docs: Initialize Source Graph`.
 4. Confirm `.mps/source-graph.sqlite` exists in that workspace.
 5. Run `Agent Docs: Install or Export Skills`, then choose `Install recommended Manager + Writer skills`.
-6. Confirm `markdown-manager` and `markdown-writer` appear under the matching workspace skill roots such as `.codex/skills`, `.agents/skills`, or `.claude/skills`.
+6. Confirm only `markdown-manager` and `markdown-writer` are required under the matching workspace skill roots such as `.codex/skills`, `.agents/skills`, or `.claude/skills`. Writing, deck, production, and HTML rendering references are inside `markdown-writer/references`.
 7. In Codex, ask it to use the `markdown-manager` skill for a document question. For search-oriented questions, it should run the bundled manager script, for example `node .codex/skills/markdown-manager/scripts/source-graph.mjs search --root . --query "README" --limit 3 --include-links --links-depth 1 --include-headings`.
 8. Ask it to summarize `Path`, `Title`, `Why it matters`, `Heading evidence`, `Link evidence`, and `Next action`.
 
@@ -146,16 +146,19 @@ raw/**
 *.draft.md
 ```
 
-After editing `.mpsignore`, run `Agent Docs: Update Source Graph` or reopen Source Graph. The file browser refreshes automatically when `.mpsignore` changes.
+After editing `.mpsignore`, reopen Source Graph or run a Source Graph search to apply the new rules. The file browser refreshes automatically when `.mpsignore` changes.
 
 ### Updating behavior
 
-- `Agent Docs: Open Source Graph` refreshes the DB before showing the graph.
+- `Agent Docs: Open Source Graph` shows the cached graph first, then checks for document changes and refreshes it in the background.
 - `Agent Docs: Update Source Graph` rebuilds the DB manually.
+- When you switch from the Graph tab to a code file, the Graph tab remains available while VS Code discards its hidden webview context; its renderer process may exit after a short delay. Source Graph stops watching Markdown files, cancels pending Graph DB reads, and clears its DB cache. Selecting the Graph tab again restores the view and checks for changes. A search while Graph is hidden checks for changes on demand and updates only when needed.
+- A visible Graph closes after 5 minutes without pointer, keyboard, or scroll activity, releasing its renderer and file watchers. Run `Agent Docs: Open Source Graph` to reopen it. Set `markdownAgentDocs.sourceGraphIdleAction` to `pause` to keep a lightweight tab with a `Resume Graph` button. Set `markdownAgentDocs.sourceGraphIdleMinutes` to another number of minutes, or `0` to disable the timer.
+- The Markdown File Browser stops watching files when its view is hidden and releases its file-list cache after 5 hidden minutes. Showing it again reloads the list.
 - Workspaces with more than 1000 indexed Markdown files open in a lightweight performance preview first. Use `Show Full Graph` in the details panel when you want to load the broader map.
-- Saving an existing Markdown file updates that file's graph rows and recomputes resolved edges.
-- Creating or deleting a Markdown file triggers a full rebuild after a short debounce.
-- Creating, editing, or deleting `.mpsignore` triggers a full rebuild after a short debounce.
+- While the Graph panel is visible, saving an existing Markdown file updates that file's graph rows and recomputes resolved edges.
+- While the Graph panel is visible, creating or deleting a Markdown file triggers a full rebuild after a short debounce.
+- While the Graph panel is visible, creating, editing, or deleting `.mpsignore` triggers a full rebuild after a short debounce.
 
 ### How to verify updates
 
@@ -232,7 +235,7 @@ Example (absolute path):
 
 ```json
 {
-  "markdownAgentDocs.cliScriptPath": "C:\\Users\\leesu\\Documents\\ProjectCode\\01_2026_EXP\\agent-docs-for-markdown\\scripts\\md-to-html.mjs"
+  "markdownAgentDocs.cliScriptPath": "C:\\projects\\agent-docs-for-markdown\\scripts\\md-to-html.mjs"
 }
 ```
 
@@ -265,7 +268,7 @@ Example (absolute path):
 - Source: `vscode-extension/src/extension.ts`
 - Build: `npm run build`
 - Package: `npm run package:vsix`
-- Install test: `code --install-extension .\markdown-agent-docs-0.1.59.vsix --force`
+- Install test: `code --install-extension .\markdown-agent-docs-0.1.71.vsix --force`
 
 ## 11) Uninstall / Cleanup Guide
 
@@ -288,7 +291,7 @@ Find `datanewbie-labs.markdown-agent-docs@...` in the list.
 If you no longer need the package file, delete:
 
 ```text
-vscode-extension/markdown-agent-docs-0.1.59.vsix
+vscode-extension/markdown-agent-docs-0.1.71.vsix
 ```
 
 ### Optional: remove local extension folder manually
@@ -296,5 +299,5 @@ vscode-extension/markdown-agent-docs-0.1.59.vsix
 If needed, remove this folder:
 
 ```text
-%USERPROFILE%\.vscode\extensions\datanewbie-labs.markdown-agent-docs-0.1.59
+%USERPROFILE%\.vscode\extensions\datanewbie-labs.markdown-agent-docs-0.1.71
 ```

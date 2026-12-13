@@ -8,7 +8,6 @@ const HEADING_RE = /^(#{1,6})\s+(.*)$/;
 
 export function buildSourceGraphIndex(documents = [], options = {}) {
   const now = options.updatedAt || new Date().toISOString();
-  const parseCache = new Map();
   const normalizedDocuments = documents
     .filter((doc) => doc && typeof doc.source === 'string')
     .map((doc, index) => normalizeDocument(doc, index));
@@ -31,16 +30,13 @@ export function buildSourceGraphIndex(documents = [], options = {}) {
     },
   };
 
-  for (const doc of normalizedDocuments) {
-    appendParsedDocumentRows(db, doc, pathLookup, parseCache);
-  }
+  appendDocuments(db, normalizedDocuments, pathLookup);
 
   finalizeSourceGraphDb(db, options);
   return db;
 }
 
 export function updateSourceGraphDocuments(db, documents = [], options = {}) {
-  const parseCache = new Map();
   const normalizedDocuments = documents
     .filter((doc) => doc && typeof doc.source === 'string')
     .map((doc, index) => normalizeDocument(doc, index));
@@ -58,9 +54,7 @@ export function updateSourceGraphDocuments(db, documents = [], options = {}) {
   next.tables.citations = (next.tables.citations || []).filter((citation) => !changedIds.has(citation.documentId));
 
   const pathLookup = createPathLookup([...next.tables.documents, ...normalizedDocuments]);
-  for (const doc of normalizedDocuments) {
-    appendParsedDocumentRows(next, doc, pathLookup, parseCache);
-  }
+  appendDocuments(next, normalizedDocuments, pathLookup);
   next.tables.documents.sort((a, b) => a.path.localeCompare(b.path));
   next.tables.headings.sort((a, b) => a.documentId.localeCompare(b.documentId) || a.line - b.line);
   next.tables.searchIndex.sort((a, b) => a.path.localeCompare(b.path));
@@ -68,14 +62,24 @@ export function updateSourceGraphDocuments(db, documents = [], options = {}) {
   return next;
 }
 
-function appendParsedDocumentRows(db, doc, pathLookup, parseCache = new Map()) {
-  const parsed = parseDocumentCached(doc, parseCache);
-  let nextLinkIndex = nextNumericId(db.tables.links, 'link');
-  let nextCitationIndex = nextNumericId(db.tables.citations, 'citation');
+function appendDocuments(db, documents, pathLookup) {
+  const parseCache = new Map();
+  // Incremental updates may leave gaps. Allocate after the maximum surviving ID once per batch.
+  const ids = {
+    link: nextNumericId(db.tables.links, 'link'),
+    citation: nextNumericId(db.tables.citations, 'citation'),
+  };
+  for (const doc of documents) {
+    appendParsedDocumentRows(db, doc, pathLookup, parseDocumentCached(doc, parseCache), ids);
+  }
+}
+
+function appendParsedDocumentRows(db, doc, pathLookup, parsed, ids) {
+  const title = parsed.title || basename(doc.path);
   db.tables.documents.push({
     id: doc.id,
     path: doc.path,
-    title: parsed.title,
+    title,
     mtimeMs: doc.mtimeMs || 0,
     size: doc.size || doc.source.length,
     sourceHash: doc.sourceHash || hashSourceGraphSource(doc.source),
@@ -86,11 +90,13 @@ function appendParsedDocumentRows(db, doc, pathLookup, parseCache = new Map()) {
     incomingCount: 0,
     snippet: parsed.snippet,
   });
-  db.tables.headings.push(...parsed.headings.map((heading) => ({ ...heading, documentId: doc.id })));
+  parsed.headings.forEach((heading, index) => {
+    db.tables.headings.push({ id: doc.id + ':heading:' + (index + 1), ...heading, documentId: doc.id });
+  });
   db.tables.searchIndex.push({
     documentId: doc.id,
     path: doc.path,
-    title: parsed.title,
+    title,
     text: parsed.searchText,
   });
 
@@ -99,7 +105,7 @@ function appendParsedDocumentRows(db, doc, pathLookup, parseCache = new Map()) {
     const targetDocumentId = resolved.documentId || '';
     const targetPath = resolved.path || '';
     const record = {
-      id: `link:${nextLinkIndex++}`,
+      id: `link:${ids.link++}`,
       sourceDocumentId: doc.id,
       targetDocumentId,
       sourcePath: doc.path,
@@ -114,7 +120,7 @@ function appendParsedDocumentRows(db, doc, pathLookup, parseCache = new Map()) {
     db.tables.links.push(record);
     if (link.type === 'reference' || link.type === 'wiki' || link.type === 'image' || link.type === 'url') {
       db.tables.citations.push({
-        id: `citation:${nextCitationIndex++}`,
+        id: `citation:${ids.citation++}`,
         documentId: doc.id,
         linkId: record.id,
         label: link.label,
@@ -280,31 +286,9 @@ export function hashSourceGraphSource(value = '') {
 }
 
 function parseDocumentCached(doc, cache) {
-  const source = String(doc.source || '');
-  const cached = cache.get(source);
-  if (cached) {
-    return {
-      ...cached,
-      headings: cached.headings.map((heading, index) => ({
-        ...heading,
-        id: `${doc.id}:heading:${index + 1}`,
-      })),
-      links: cached.links.map((link) => ({ ...link })),
-    };
-  }
-  const parsed = parseDocument(doc);
-  const reusable = {
-    ...parsed,
-    headings: parsed.headings.map((heading) => ({
-      slug: heading.slug,
-      title: heading.title,
-      depth: heading.depth,
-      line: heading.line,
-    })),
-    links: parsed.links.map((link) => ({ ...link })),
-  };
-  cache.set(source, reusable);
-  return parsed;
+  // Only source-derived values are reusable. Paths and heading IDs belong to the destination document.
+  if (!cache.has(doc.source)) cache.set(doc.source, parseDocument(doc));
+  return cache.get(doc.source);
 }
 
 function parseDocument(doc) {
@@ -323,7 +307,6 @@ function parseDocument(doc) {
       const rawTitle = stripHeadingAttrs(headingMatch[2]).trim() || 'Untitled';
       if (!title && depth <= 2) title = rawTitle;
       headings.push({
-        id: `${doc.id}:heading:${headings.length + 1}`,
         slug: slugify(rawTitle),
         title: rawTitle,
         depth,
@@ -340,7 +323,7 @@ function parseDocument(doc) {
     }
   });
 
-  if (!title) title = deriveTitleFromFrontMatter(doc.source) || basename(doc.path);
+  if (!title) title = deriveTitleFromFrontMatter(normalizedSource);
 
   lines.forEach((line, index) => {
     const lineNumber = index + 1;

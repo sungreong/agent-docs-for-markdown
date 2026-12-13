@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { MarkdownFileBrowserProvider } from '../providers/markdownFileTreeProvider.js';
+import type { MarkdownFileBrowserProvider } from '../providers/markdownFileTreeProvider.js';
 import { pickLocalized, readAgentDocsLanguage } from '../utils/localization.js';
 
 interface StoredExplorerFocusEntry {
@@ -21,20 +21,21 @@ const FOLDER_FOCUS_CONTEXT_KEY = 'markdownAgentDocs.folderFocusActive';
 
 export function registerFolderFocusCommands(
   context: vscode.ExtensionContext,
-  provider: MarkdownFileBrowserProvider,
+  getProvider: () => MarkdownFileBrowserProvider,
   options: RegisterFolderFocusOptions,
 ): void {
-  void updateFolderFocusContext(provider);
+  const focusRoot = context.workspaceState.get<string>('markdownAgentDocsFileBrowser:focusRoot');
+  void vscode.commands.executeCommand('setContext', FOLDER_FOCUS_CONTEXT_KEY, Boolean(focusRoot));
 
   context.subscriptions.push(
     vscode.commands.registerCommand('markdownAgentDocs.focusFolder', async (commandArg?: unknown) => {
-      await focusFolder(context, provider, commandArg, options);
+      await focusFolder(context, getProvider(), commandArg, options);
     }),
   );
 
   context.subscriptions.push(
     vscode.commands.registerCommand('markdownAgentDocs.clearFolderFocus', async () => {
-      await clearFolderFocus(context, provider, options);
+      await clearFolderFocus(context, getProvider(), options);
     }),
   );
 }

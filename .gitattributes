@@ -1,0 +1,3 @@
+# Keep byte-for-byte checks of the sample body stable on Windows.
+docs/samples/adaptive-styles/*.md text eol=lf
+docs/samples/adaptive-styles/generated/*.md text eol=lf

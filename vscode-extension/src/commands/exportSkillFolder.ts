@@ -453,7 +453,7 @@ async function pickSkillWorkflow(
     items.push({
       label: 'Install recommended Manager + Writer skills',
       description: workspaceFolder ? 'Choose Claude, Agents, Codex, Gemini, Cursor targets' : 'Open a workspace first',
-      detail: 'Recommended: installs markdown-manager for graph/search work and markdown-writer for reports, decks, and render checks. Use Advanced for low-level skills.',
+      detail: 'Recommended: installs two user-facing skills. markdown-writer includes integrated writing, deck, production, and HTML rendering references.',
       action: 'install-bundled-matching',
     });
   }

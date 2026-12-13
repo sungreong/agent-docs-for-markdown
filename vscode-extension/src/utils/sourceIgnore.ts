@@ -39,6 +39,18 @@ export async function ensureSourceIgnoreFile(workspaceFolder: vscode.WorkspaceFo
   return ignorePath;
 }
 
+export async function appendSourceIgnorePattern(workspaceFolder: vscode.WorkspaceFolder, pattern: string): Promise<boolean> {
+  const normalizedPattern = normalizeIgnorePath(pattern);
+  if (!normalizedPattern) return false;
+  const ignorePath = await ensureSourceIgnoreFile(workspaceFolder);
+  const source = await fs.readFile(ignorePath, 'utf8');
+  if (parseIgnoreRules(source).includes(normalizedPattern)) return false;
+  const normalizedSource = source.replace(/\r\n/g, '\n');
+  const suffix = normalizedSource.endsWith('\n') || !normalizedSource ? '' : '\n';
+  await fs.writeFile(ignorePath, `${normalizedSource}${suffix}${normalizedPattern}\n`, 'utf8');
+  return true;
+}
+
 export async function isSourceIgnoredUri(uri: vscode.Uri): Promise<boolean> {
   const workspaceFolder = vscode.workspace.getWorkspaceFolder(uri);
   if (!workspaceFolder) return false;

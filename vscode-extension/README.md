@@ -6,11 +6,11 @@ Turn a Markdown workspace into an AI-readable source graph.
 
 Agent Docs for Markdown is a VS Code extension for local Markdown knowledge bases. It gives you a document browser, styled preview/export, Source Graph navigation, Workspace Cleanup Audit, and bundled AI-agent skills that help Claude, Codex, Agents, Gemini, or Cursor work from grounded Markdown evidence.
 
-![Agent Docs for Markdown turns local Markdown files into a Source Graph and AI-ready context](agent-docs-hero.png)
+![Agent Docs for Markdown turns local Markdown files into a Source Graph and AI-ready context](https://raw.githubusercontent.com/sungreong/agent-docs-for-markdown/HEAD/vscode-extension/agent-docs-hero.png)
 
 ## Source Graph Focus And Hop
 
-![Source Graph multi-hop focus view](source-graph-multi-hop.png)
+![Source Graph multi-hop focus view](https://raw.githubusercontent.com/sungreong/agent-docs-for-markdown/HEAD/vscode-extension/source-graph-multi-hop.png)
 
 Use Source Graph when the workspace is too large for manual search.
 
@@ -22,7 +22,7 @@ Use Source Graph when the workspace is too large for manual search.
 
 ## Clean The Workspace Before Agent Work
 
-![Workspace Cleanup Audit](md-cleanup.png)
+![Workspace Cleanup Audit](https://raw.githubusercontent.com/sungreong/agent-docs-for-markdown/HEAD/vscode-extension/md-cleanup.png)
 
 Workspace Cleanup Audit reviews the corpus before you ask an agent to search, rewrite, or reorganize documents.
 
@@ -62,7 +62,7 @@ Install recommended Manager + Writer skills
 
 Then select the agent folders you want to update. The extension can update `.claude/skills`, `.agents/skills`, `.codex/skills`, `.gemini/skills`, and `.cursor/skills`. Missing folders are created automatically.
 
-This normal setup installs two focused slash commands: `markdown-manager` for Markdown search, Source Graph cleanup, link repair, context packaging, and update planning; `markdown-writer` for reports, decks, polished Markdown, and render/export checks. Use `Advanced: choose source and target` only when you want individual low-level skills installed as separate slash commands.
+This normal setup installs two user-facing skill folders: `markdown-manager` for Markdown search, Source Graph cleanup, link repair, context packaging, and update planning; and `markdown-writer` for reports, decks, polished Markdown, and render/export checks. Detailed writing, deck, production, and HTML rendering references live inside `markdown-writer/references`, so no extra writing skill folders are required.
 
 ## How To Use The Skill In Your Agent
 
@@ -195,6 +195,12 @@ Agent Docs: Export Styled HTML
 
 ## Settings
 
+Use the gear in the file browser or preview, or run `Agent Docs: Settings`. Choose the preview layout, change save behavior, organize files, or jump to graph idle settings. Sort, extension filters, and hidden items also appear in the file browser overflow menu.
+
+File search accepts folder and file terms together. It shows up to 100 matches and reports the full count. In a preview use the search icon or Ctrl+F (Cmd+F on macOS). Enter and Shift+Enter move between matches across slides.
+
+In Source Graph, focus the canvas and use the arrow keys to select a node. Enter opens the selected document. Use + and − to zoom and 0 to fit. Hover over a node to reveal a hidden label.
+
 - `markdownAgentDocs.autoOnSave` default `true`
 - `markdownAgentDocs.cursorSyncOnSave` default `true`
 - `markdownAgentDocs.nodePath` default `"node"`
@@ -214,7 +220,7 @@ npm run package:vsix
 Install the local package:
 
 ```bash
-code --install-extension .\markdown-agent-docs-0.1.59.vsix
+code --install-extension .\markdown-agent-docs-0.1.71.vsix
 ```
 
 For full operations and troubleshooting, see [EXTENSION_GUIDE.md](EXTENSION_GUIDE.md).

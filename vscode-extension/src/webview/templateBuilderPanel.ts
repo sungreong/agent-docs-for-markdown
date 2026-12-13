@@ -19,7 +19,6 @@ export interface TemplateBuilderPanelOptions {
  * The browser app shell remains outside the VS Code extension package.
  */
 export async function createTemplateBuilderPanel(
-  context: vscode.ExtensionContext,
   options: TemplateBuilderPanelOptions,
 ): Promise<vscode.WebviewPanel> {
   const publicDirUri = vscode.Uri.file(path.dirname(options.htmlFilePath));
@@ -31,7 +30,7 @@ export async function createTemplateBuilderPanel(
     {
       enableScripts: true,
       localResourceRoots: [publicDirUri],
-      retainContextWhenHidden: true,
+      retainContextWhenHidden: false,
     },
   );
 
@@ -55,7 +54,7 @@ export async function createTemplateBuilderPanel(
   };
   sendHydration();
 
-  panel.webview.onDidReceiveMessage(
+  const messageSubscription = panel.webview.onDidReceiveMessage(
     async (message: unknown) => {
       if (!message || typeof message !== 'object') return;
       const msg = message as { type?: string; markdown?: string };
@@ -77,8 +76,8 @@ export async function createTemplateBuilderPanel(
       }
     },
     undefined,
-    context.subscriptions,
   );
+  panel.onDidDispose(() => messageSubscription.dispose());
 
   return panel;
 }

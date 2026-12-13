@@ -8,7 +8,7 @@ Use this reference when the user asks how to start, which skill to use, how Sour
 2. Run `Agent Docs: Initialize Source Graph` so the workspace has `.mps/source-graph.sqlite`.
 3. Run `Agent Docs: Install or Export Skills`.
 4. Choose `Install recommended Manager + Writer skills`.
-5. Confirm the target agent folder contains both skills, for example `.codex/skills/markdown-manager` and `.codex/skills/markdown-writer`.
+5. Confirm the target agent folder contains both user-facing skills, for example `.codex/skills/markdown-manager` and `.codex/skills/markdown-writer`. For writing work, also confirm `.codex/skills/markdown-writer/references` exists.
 6. Ask the agent to use the right skill at the start of the prompt.
 
 Do not assume installation is complete. If the user asks for verification, check the relevant skill folder and graph DB path. If they only ask for guidance, explain the workflow without running graph commands.

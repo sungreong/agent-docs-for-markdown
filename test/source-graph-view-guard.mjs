@@ -6,10 +6,13 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const repoRoot = path.resolve(path.dirname(__filename), '..');
 const sourcePath = path.join(repoRoot, 'vscode-extension', 'src', 'commands', 'sourceGraph.ts');
-const source = await fs.readFile(sourcePath, 'utf8');
+const source = (await fs.readFile(sourcePath, 'utf8')).replaceAll('\r\n', '\n');
+const registrationSource = await fs.readFile(path.join(repoRoot, 'vscode-extension', 'src', 'commands', 'sourceGraphRegistration.ts'), 'utf8');
+const extensionSource = await fs.readFile(path.join(repoRoot, 'vscode-extension', 'src', 'extension.ts'), 'utf8');
 
 for (const expected of [
   'id="toggleGroups"',
+  'id="toggleAllNodes"',
   'data-group-key',
   'toWebviewSourceGraphDb',
   'Preparing Markdown files...',
@@ -19,6 +22,9 @@ for (const expected of [
   'startProgressiveRender',
   'Rendering Markdown files...',
   'Groups off',
+  'All nodes',
+  'Linked nodes only',
+  'showAllNodes: Boolean(savedGraphState.showAllNodes)',
   'Markdown files only',
   'Extra layers are off',
   'No document-to-document links yet',
@@ -84,6 +90,20 @@ for (const expected of [
   'function currentConnectedNodeIds',
   'function currentGroupNodeIds',
   'function currentGroupEntries',
+  'function currentNodesByRank',
+  'nodesByRank',
+  'function groupDirectoryMarkup',
+  'function groupDirectoryEntries',
+  'function groupDirectoryRows',
+  'function updateGroupDirectory',
+  'id="groupListSearch"',
+  'data-group-page',
+  'group-directory-head',
+  "' folders</small>",
+  'Filter groups...',
+  'groupListQuery',
+  'groupListPage',
+  "(state.groupsEnabled ? groupDirectoryMarkup() : '') +",
   'function graphNodeBudget',
   'Performance preview',
   'Show Full Graph',
@@ -120,12 +140,12 @@ for (const expected of [
   'launcherSearch',
   'launcherSearchResults',
   'function searchDb',
-  'searchSourceGraphSqlite',
-  'sourceGraphSqliteModulePromise',
+  "runSourceGraphQuery<SourceGraphSearchRow[]>",
+  'runSourceGraphQuery',
   'sourceGraphDbCache',
-  'function loadSourceGraphSqliteModule',
+  'async function runSourceGraphQuery',
   'function normalizeSourceGraphCachePath',
-  'function trimSourceGraphDbCache',
+  'sourceGraphDbCache = null',
   'Workspace Controls',
   'Apply Selected',
   'Select Page',
@@ -204,23 +224,26 @@ assert(
   'source graph webview should embed only the slim graph DB payload',
 );
 assert(
-  source.includes('const cached = sourceGraphDbCache.get(cacheKey)') &&
-    source.includes('cached.mtimeMs === stat.mtimeMs && cached.size === stat.size') &&
-    source.includes('sourceGraphDbCache.set(cacheKey, { mtimeMs: stat.mtimeMs, size: stat.size, db })') &&
-    source.includes('trimSourceGraphDbCache()'),
-  'Open Source Graph should reuse cached webview DB objects when the SQLite file mtime and size are unchanged',
+  source.includes('const cached = sourceGraphDbCache;') &&
+    source.includes('cached?.path === cacheKey && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size') &&
+    source.includes('sourceGraphDbCache = { path: cacheKey, mtimeMs: stat.mtimeMs, size: stat.size, db }') &&
+    source.includes('sourceGraphDbCacheTimer = setTimeout(clearSourceGraphDbCache, 30_000)') &&
+    source.includes('sourceGraphDbCache = null;'),
+  'Open Source Graph should retain only the current workspace DB briefly and release it after inactivity or panel close',
 );
 assert(
-  source.includes('if (!sourceGraphSqliteModulePromise)') &&
-    source.includes('sourceGraphSqliteModulePromise = dynamicImport(pathToFileURL(sqliteModulePath).href)') &&
-    source.includes('const sqlite = await loadSourceGraphSqliteModule(context)'),
-  'Source Graph read/search paths should share one dynamic SQLite module import promise',
+  source.includes("'scripts', 'source-graph-query.mjs'") &&
+    source.includes("runSourceGraphQuery<SourceGraphDb>(context, workspaceFolder, 'read',") &&
+    source.includes("runSourceGraphQuery<SourceGraphSearchRow[]>(context, workspaceFolder, 'search'") &&
+    !source.includes("import(pathToFileURL(sqliteModulePath).href)"),
+  'Source Graph read/search should run SQLite outside the extension host',
 );
 assert(
   source.includes('visualGraphCache = { nodes, edges, ...buildGraphIndexes(nodes, edges) }') &&
     source.includes('const nodeById = new Map(nodes.map((node) => [node.id, node]))') &&
-    source.includes('return { nodeById, degreeByNode, edgesByNode, connectedNodeIds, groupNodeIds, groupEntries }'),
-  'source graph webview should precompute node, edge, degree, connected, and group indexes once per visual graph',
+    source.includes('const nodesByRank = nodes.slice().sort') &&
+    source.includes('return { nodeById, degreeByNode, edgesByNode, connectedNodeIds, groupNodeIds, groupEntries, nodesByRank }'),
+  'source graph webview should precompute node, edge, degree, connected, group, and rank indexes once per visual graph',
 );
 assert(
   source.includes('const document = docById.get(selected.id)') &&
@@ -238,11 +261,21 @@ assert(
 );
 assert(
   source.includes('function paint(options = {})') &&
-    source.includes('if (options.details !== false) paintDetails()') &&
-    source.includes("requestAnimationFrame(() => paint({ details: false }))") &&
+    source.includes('if (options.details !== false) {\n        paintDetails();') &&
+    source.includes("graph.firstElementChild?.setAttribute('transform', viewportTransform())") &&
+    source.includes('if (viewportFrame) return;') &&
+    !source.includes("if (isPulsing) requestAnimationFrame(") &&
     source.includes('paint({ details: remaining <= 0 })') &&
     source.includes('paint({ details: false })'),
   'source graph webview should separate graph repaint from details repaint during animation, zoom, drag, and settle frames',
+);
+assert(
+  source.includes('const nodes = state.nodes.length ? state.nodes : currentNodesByRank()') &&
+    source.includes('return currentNodesByRank()') &&
+    source.includes('let queueIndex = 0;') &&
+    source.includes('while (queueIndex < queue.length)') &&
+    source.includes('let resizeFrame = 0;'),
+  'Source Graph should reuse ranked nodes, avoid shift-based component queues, and coalesce resize rendering',
 );
 assert(
   source.includes('const values = visibleNodePositions()') &&
@@ -263,6 +296,13 @@ assert(
     source.includes('currentConnectedNodeIds().has(node.id)') &&
     source.includes('currentGroupNodeIds().get(state.activeGroupKey)'),
   'source graph filtering should reuse connected and group indexes instead of rebuilding sets on every filter pass',
+);
+assert(
+  source.includes("state.showAllNodes = !state.showAllNodes") &&
+    source.includes("event.currentTarget.setAttribute('aria-pressed', String(state.showAllNodes))") &&
+    source.includes('if (state.showAllNodes) return visible.slice(0, graphNodeBudget());') &&
+    source.includes('Linked and unlinked files are visible'),
+  'Source Graph should let users switch between linked-only and all-node views',
 );
 assert(
   !source.includes('const json = JSON.stringify(db)'),
@@ -301,7 +341,7 @@ assert(
   'Workspace Cleanup Audit client should render pre-shaped rows instead of traversing the full audit object',
 );
 assert(
-  source.includes("let selectedId = '';"),
+  source.includes("let selectedId = String(savedGraphState.selectedId || '');"),
   'source graph webview should not pick the initial node before state is initialized',
 );
 assert(
@@ -309,7 +349,7 @@ assert(
   'source graph webview must not call pickInitialNodeId before state exists',
 );
 assert(
-  source.includes('layers: { url: false, image: false, missing: false }'),
+  source.includes('layers: { url: false, image: false, missing: false, ...savedGraphState.layers }'),
   'source graph webview should start with optional URL/Image/Broken layers disabled',
 );
 assert(
@@ -387,26 +427,55 @@ const openPanelEnd = source.indexOf('async function searchSourceGraph', openPane
 const openPanelBlock = source.slice(openPanelStart, openPanelEnd);
 assert(openPanelStart >= 0 && openPanelEnd > openPanelStart, 'openSourceGraphPanel should be present');
 assert(
-  openPanelBlock.includes('const db = await readDb(context, workspaceFolder)'),
+  openPanelBlock.includes('const db = await readVisibleGraphDb(context, workspaceFolder)'),
   'Open Source Graph should render a cached DB before kicking off a full update',
 );
 assert(
   openPanelBlock.indexOf("renderSourceGraphLoadingHtml(\n      sourceGraphPanel.webview,\n      'Opening cached graph'") >= 0 &&
     openPanelBlock.indexOf("renderSourceGraphLoadingHtml(\n      sourceGraphPanel.webview,\n      'Opening cached graph'") <
-      openPanelBlock.indexOf('const db = await readDb(context, workspaceFolder)'),
+      openPanelBlock.indexOf('const db = await readVisibleGraphDb(context, workspaceFolder)'),
   'Open Source Graph should show immediate loading feedback before reading the cached DB',
 );
 assert(
-  openPanelBlock.includes('scheduleOpenSourceGraphRefresh(context, workspaceFolder, generation, renderedCachedDb, cachedDb)'),
+  openPanelBlock.includes('scheduleOpenSourceGraphRefresh(context, workspaceFolder, generation, renderedCachedDb, initialFocusPath)'),
   'Open Source Graph should schedule its background refresh after the cached graph renders',
 );
 assert(
   source.includes('OPEN_REFRESH_DELAY_MS') &&
-    source.includes('OPEN_REFRESH_COOLDOWN_MS') &&
-    source.includes('function isFreshSourceGraphDb') &&
-    source.includes('void updateSourceGraphIndex(context, workspaceFolder)'),
-  'Open Source Graph should delay and throttle automatic refresh work so the panel stays responsive',
+    source.includes('void syncSourceGraphIndex(context, workspaceFolder)') &&
+    source.includes('if (!sourceGraphPanel?.visible || generation !== sourceGraphRenderGeneration) return;'),
+  'Open Source Graph should delay its on-demand freshness check so the panel stays responsive',
 );
+assert(registrationSource.includes("import('./sourceGraph.js')") &&
+  extensionSource.includes("from './commands/sourceGraphRegistration.js'") &&
+  !extensionSource.includes("from './commands/sourceGraph.js'") &&
+  !registrationSource.includes('createFileSystemWatcher'),
+  'Source Graph logic and file watchers should load only when its command or launcher is used');
+assert(source.includes('new vscode.RelativePattern(workspaceFolder,') &&
+  source.includes('graphWatcherWorkspaceFolder = workspaceFolder;'),
+  'visible Graph should watch only its selected workspace folder');
+assert(source.includes('if (event.webviewPanel.visible) {') &&
+  source.includes('if (sourceGraphSleeping) {') &&
+  source.includes('if (sourceGraphWorkspaceFolder) activateSourceGraphWatchers(context, sourceGraphWorkspaceFolder);') &&
+  source.includes('scheduleOpenSourceGraphRefresh(\n            context,\n            sourceGraphWorkspaceFolder,') &&
+  source.includes('deactivateSourceGraphWatchers();') &&
+  source.includes("'--include-copies', '--freshness-ms', '0'") &&
+  source.includes("return JSON.parse(output) as SourceGraphSearchRow[];"),
+  'Source Graph should watch files only while visible and perform freshness check and hidden-panel search in one process');
+const sleepBlock = source.slice(source.indexOf('function sleepSourceGraph()'), source.indexOf('function activateSourceGraphWatchers'));
+assert(sleepBlock.includes('deactivateSourceGraphWatchers();') &&
+  sleepBlock.includes('clearSourceGraphDbCache();') &&
+  sleepBlock.includes('renderSourceGraphSleepingHtml()') &&
+  source.includes("message.type === 'graphActivity'") &&
+  source.includes("message.type === 'resumeGraph'") &&
+  source.includes("'sourceGraphIdleMinutes', 5"),
+  'idle Source Graph should release the rendered view and offer on-demand resume');
+assert(source.includes("'sourceGraphIdleAction', 'close'") &&
+  source.includes('else sourceGraphPanel.dispose();') &&
+  source.includes("message.type === 'graphState'") &&
+  source.includes("vscode.postMessage({ type: 'graphState', state: savedState });") &&
+  source.includes('vscode.getState() || ${savedStateJson} || {}'),
+  'idle close should release the panel while preserving compact graph state for reopening');
 assert(
   !openPanelBlock.includes('const db = await updateSourceGraphIndex(context, workspaceFolder)'),
   'Open Source Graph must not block the first panel render on a full DB rebuild',

@@ -88,9 +88,9 @@ const FILTER_DESCRIPTIONS: Record<AgentDocsLanguage, Record<FileBrowserFilterMod
   },
   ko: {
     all: '전체',
-    pinned: 'Pinned',
-    recent: 'Recent',
-    stale: '오래 안 고침',
+    pinned: '고정',
+    recent: '최근',
+    stale: '오래된 파일',
     long: '긴 문서',
     large: '큰 파일',
   },
@@ -112,6 +112,8 @@ interface LineCountCacheEntry {
 }
 
 interface FolderSummary {
+  files: vscode.Uri[];
+  directories: string[];
   total: number;
   recent: number;
   stale: number;
@@ -130,6 +132,8 @@ export class MarkdownFileBrowserProvider implements vscode.TreeDataProvider<Mark
   private ignoreWatchers: vscode.FileSystemWatcher[] = [];
   private watcherDisposables: vscode.Disposable[] = [];
   private refreshTimer: ReturnType<typeof setTimeout> | undefined;
+  private hiddenCacheTimer: ReturnType<typeof setTimeout> | undefined;
+  private viewVisible = false;
   private sortOrder: FileBrowserSortOrder;
   private filterMode: FileBrowserFilterMode;
   private extraExtensions: string[];
@@ -145,8 +149,9 @@ export class MarkdownFileBrowserProvider implements vscode.TreeDataProvider<Mark
   private folderSummaryByPath = new Map<string, FolderSummary>();
   private lineCountCache = new Map<string, LineCountCacheEntry>();
   private allUris: vscode.Uri[] = [];
-  private visibleUris: vscode.Uri[] = [];
+  private visibleCount = 0;
   private refreshRun = 0;
+  private disposed = false;
   private refreshPromise: Promise<void> | undefined;
   private pendingRefresh = false;
   private initialized = false;
@@ -179,19 +184,73 @@ export class MarkdownFileBrowserProvider implements vscode.TreeDataProvider<Mark
         }
       }),
       {
-        dispose: () => this.disposeWatcher(),
+        dispose: () => {
+          this.disposed = true;
+          this.pendingRefresh = false;
+          this.viewVisible = false;
+          this.disposeWatcher();
+          if (this.refreshTimer) clearTimeout(this.refreshTimer);
+          this.clearHiddenCacheTimer();
+          this.releaseHiddenCache();
+          this._onDidChangeTreeData.dispose();
+        },
       },
     );
   }
 
+  setViewVisible(visible: boolean): void {
+    if (this.viewVisible === visible) return;
+    this.viewVisible = visible;
+    this.clearHiddenCacheTimer();
+    if (visible) {
+      if (this.initialized) this.resetFileWatcher();
+      void this.refresh();
+      return;
+    }
+    this.disposeWatcher();
+    this.pendingRefresh = false;
+    if (this.refreshTimer) clearTimeout(this.refreshTimer);
+    this.refreshTimer = undefined;
+    this.scheduleCacheRelease();
+  }
+
+  private scheduleCacheRelease(): void {
+    this.hiddenCacheTimer = setTimeout(() => this.releaseHiddenCache(), this.allUris.length >= 3000 ? 60_000 : 5 * 60_000);
+  }
+
+  private clearHiddenCacheTimer(): void {
+    if (this.hiddenCacheTimer) clearTimeout(this.hiddenCacheTimer);
+    this.hiddenCacheTimer = undefined;
+  }
+
+  private releaseHiddenCache(): void {
+    this.hiddenCacheTimer = undefined;
+    if (this.viewVisible) return;
+    this.refreshRun += 1;
+    this.initialized = false;
+    this.tree.clear();
+    this.itemByPath.clear();
+    this.roots = [];
+    this.managedRoot = null;
+    this.pinnedRoot = null;
+    this.recentRoot = null;
+    this.filterRoot = null;
+    this.metadataByPath.clear();
+    this.folderSummaryByPath.clear();
+    this.lineCountCache.clear();
+    this.allUris = [];
+    this.visibleCount = 0;
+  }
+
   private resetFileWatcher(): void {
     this.disposeWatcher();
+    if (!this.viewVisible) return;
     this.watcher = vscode.workspace.createFileSystemWatcher(this.getFindFilesPattern());
     this.ignoreWatchers = MPS_IGNORE_FILES.map((ignoreFile) => vscode.workspace.createFileSystemWatcher(`**/${ignoreFile}`));
     this.watcherDisposables = [
       this.watcher,
       this.watcher.onDidCreate(() => this.scheduleRefresh()),
-      this.watcher.onDidChange(() => this.scheduleRefresh()),
+      this.watcher.onDidChange(() => { if (this.shouldLoadMetadata()) this.scheduleRefresh(); }),
       this.watcher.onDidDelete(() => this.scheduleRefresh()),
       ...this.ignoreWatchers.flatMap((ignoreWatcher) => [
         ignoreWatcher,
@@ -212,7 +271,7 @@ export class MarkdownFileBrowserProvider implements vscode.TreeDataProvider<Mark
   }
 
   private scheduleRefresh(): void {
-    if (!this.initialized) return;
+    if (!this.initialized || !this.viewVisible) return;
     if (this.refreshTimer) clearTimeout(this.refreshTimer);
     this.refreshTimer = setTimeout(() => void this.refresh(), 300);
   }
@@ -271,7 +330,12 @@ export class MarkdownFileBrowserProvider implements vscode.TreeDataProvider<Mark
   }
 
   getSortDescription(): string {
-    const parts = [SORT_DESCRIPTIONS[this.language][this.sortOrder], FILTER_DESCRIPTIONS[this.language][this.filterMode]];
+    const parts = [FILTER_DESCRIPTIONS[this.language][this.filterMode], SORT_DESCRIPTIONS[this.language][this.sortOrder]];
+    if (this.initialized) {
+      const key = this.filterMode === 'pinned' ? PINNED_ROOT_KEY : this.filterMode === 'recent' ? RECENT_ROOT_KEY : FILTER_ROOT_KEY;
+      const count = this.filterMode === 'all' ? this.visibleCount : this.tree.get(key)?.length ?? 0;
+      parts.unshift(count.toLocaleString());
+    }
     if (this.extraExtensions.length) parts.push(this.extraExtensions.join(', '));
     if (this.focusRootPath) parts.push('FOCUS');
     return parts.join(' · ');
@@ -336,7 +400,8 @@ export class MarkdownFileBrowserProvider implements vscode.TreeDataProvider<Mark
   }
 
   async findVisibleFiles(): Promise<vscode.Uri[]> {
-    const uris = this.initialized ? this.allUris : await this.findAllFiles();
+    if (this.refreshPromise) await this.refreshPromise;
+    const uris = this.initialized && this.viewVisible ? this.allUris : await this.findAllFiles();
     return uris.filter((uri) => this.isVisibleByRule(uri));
   }
 
@@ -428,7 +493,7 @@ export class MarkdownFileBrowserProvider implements vscode.TreeDataProvider<Mark
       if (nextRecentPaths.length !== this.recentPaths.length) {
         this.recentPaths = nextRecentPaths;
         await this.persistRecentPaths();
-        this.scheduleRefresh();
+        this.refreshRecentRoot(resourceUri);
       }
       return;
     }
@@ -441,7 +506,7 @@ export class MarkdownFileBrowserProvider implements vscode.TreeDataProvider<Mark
     if (sameStringArray(nextRecentPaths, this.recentPaths)) return;
     this.recentPaths = nextRecentPaths;
     await this.persistRecentPaths();
-    this.scheduleRefresh();
+    this.refreshRecentRoot(resourceUri);
   }
 
   private getFindFilesPattern(): string {
@@ -479,6 +544,7 @@ export class MarkdownFileBrowserProvider implements vscode.TreeDataProvider<Mark
       await this.refreshPromise;
     } finally {
       this.refreshPromise = undefined;
+      if (!this.disposed && !this.viewVisible && !this.hiddenCacheTimer) this.scheduleCacheRelease();
     }
   }
 
@@ -509,7 +575,7 @@ export class MarkdownFileBrowserProvider implements vscode.TreeDataProvider<Mark
     this.metadataByPath.clear();
     this.folderSummaryByPath.clear();
     this.allUris = [];
-    this.visibleUris = [];
+    this.visibleCount = 0;
 
     const folders = vscode.workspace.workspaceFolders;
     if (!folders?.length) {
@@ -524,11 +590,18 @@ export class MarkdownFileBrowserProvider implements vscode.TreeDataProvider<Mark
     this.pruneLineCountCache(uris);
     await this.prunePinnedPaths(uris);
     await this.pruneRecentPaths(uris);
+    if (refreshRun !== this.refreshRun) return;
     const metadataByPath = this.shouldLoadMetadata() ? await this.loadMetadata(uris) : new Map();
     if (refreshRun !== this.refreshRun) return;
     this.metadataByPath = metadataByPath;
+    if (!this.shouldReadMarkdownContentForMetadata()) this.lineCountCache.clear();
     const visibleUris = uris.filter((uri) => this.isVisibleByRule(uri));
-    this.visibleUris = visibleUris;
+    this.visibleCount = visibleUris.length;
+    if (this.filterMode !== 'all') {
+      this.applyFilterAndVirtualRoots(visibleUris, uris);
+      this._onDidChangeTreeData.fire(null);
+      return;
+    }
     this.folderSummaryByPath = buildFolderSummaries(visibleUris, this.metadataByPath, folders);
 
     for (const workspaceFolder of folders) {
@@ -552,25 +625,16 @@ export class MarkdownFileBrowserProvider implements vscode.TreeDataProvider<Mark
     const cached = this.tree.get(folderPath);
     if (cached) return cached;
 
-    const childDirs = new Set<string>();
+    const folder = this.folderSummaryByPath.get(normalizeFsPath(folderPath));
+    if (!folder) return [];
     const children: MarkdownFileItem[] = [];
-    for (const uri of this.visibleUris) {
-      const parentPath = path.dirname(uri.fsPath);
-      if (sameFsPath(parentPath, folderPath)) {
-        const item = new MarkdownFileItem(uri, false);
-        this.decorateFileItem(item);
-        children.push(item);
-        this.itemByPath.set(uri.fsPath, item);
-        continue;
-      }
-
-      if (!isSameOrDescendant(parentPath, folderPath)) continue;
-      const relative = path.relative(folderPath, parentPath);
-      const firstSegment = relative.split(/[\\/]/).find(Boolean);
-      if (firstSegment) childDirs.add(path.join(folderPath, firstSegment));
+    for (const uri of folder.files) {
+      const item = new MarkdownFileItem(uri, false);
+      this.decorateFileItem(item);
+      children.push(item);
+      this.itemByPath.set(uri.fsPath, item);
     }
-
-    for (const childDir of childDirs) {
+    for (const childDir of folder.directories) {
       const item = this.getOrCreateFolderItem(childDir, folderPath);
       if (item) children.push(item);
     }
@@ -602,13 +666,15 @@ export class MarkdownFileBrowserProvider implements vscode.TreeDataProvider<Mark
 
   private async loadMetadata(uris: vscode.Uri[]): Promise<Map<string, MarkdownFileMetadata>> {
     const metadataByPath = new Map<string, MarkdownFileMetadata>();
+    const run = this.refreshRun;
     const gitStatusByPath = await readGitStatusByPath();
     const readContent = this.shouldReadMarkdownContentForMetadata();
-    await forEachWithConcurrency(uris, MAX_METADATA_READ_CONCURRENCY, async (uri) => {
+    await forEachWithConcurrency(uris, readContent ? 4 : MAX_METADATA_READ_CONCURRENCY, async (uri) => {
+      if (run !== this.refreshRun) return;
       try {
         const stat = await vscode.workspace.fs.stat(uri);
         const analysis: { lineCount?: number; title?: string } = readContent
-          ? await this.getMarkdownAnalysis(uri, stat)
+          ? await this.getMarkdownAnalysis(uri, stat, run)
           : {};
         const metadata: MarkdownFileMetadata = {
           ctime: stat.ctime,
@@ -627,6 +693,7 @@ export class MarkdownFileBrowserProvider implements vscode.TreeDataProvider<Mark
   }
 
   private pruneLineCountCache(uris: vscode.Uri[]): void {
+    if (!this.lineCountCache.size) return;
     const activePaths = new Set(uris.map((uri) => uri.fsPath));
     for (const fsPath of this.lineCountCache.keys()) {
       if (!activePaths.has(fsPath)) this.lineCountCache.delete(fsPath);
@@ -636,8 +703,9 @@ export class MarkdownFileBrowserProvider implements vscode.TreeDataProvider<Mark
   private async getMarkdownAnalysis(
     uri: vscode.Uri,
     stat: vscode.FileStat,
+    run: number,
   ): Promise<{ lineCount: number; title?: string }> {
-    const cacheKey = `${uri.fsPath}:${stat.mtime}:${stat.size}`;
+    const cacheKey = `${stat.mtime}:${stat.size}`;
     const cached = this.lineCountCache.get(uri.fsPath);
     if (cached?.key === cacheKey) return { lineCount: cached.lineCount, title: cached.title };
 
@@ -647,8 +715,8 @@ export class MarkdownFileBrowserProvider implements vscode.TreeDataProvider<Mark
       if (byte === 10) lineCount += 1;
     }
 
-    const title = extractFirstH1(Buffer.from(bytes).toString('utf8'));
-    this.lineCountCache.set(uri.fsPath, { key: cacheKey, lineCount, title });
+    const title = extractFirstH1(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('utf8'));
+    if (run === this.refreshRun) this.lineCountCache.set(uri.fsPath, { key: cacheKey, lineCount, title });
     return { lineCount, title };
   }
 
@@ -731,6 +799,7 @@ export class MarkdownFileBrowserProvider implements vscode.TreeDataProvider<Mark
   }
 
   private prependPinnedRoot(uris: vscode.Uri[]): void {
+    if (!this.pinnedPaths.length) return;
     const uriByPath = new Map<string, vscode.Uri>();
     for (const uri of uris) {
       if (this.isVisibleByRule(uri)) {
@@ -766,7 +835,23 @@ export class MarkdownFileBrowserProvider implements vscode.TreeDataProvider<Mark
     this.roots.unshift(pinnedRoot);
   }
 
+  private refreshRecentRoot(uri: vscode.Uri): void {
+    if (!this.viewVisible || !this.initialized || this.refreshPromise) return;
+    if (this.filterMode !== 'all' && this.filterMode !== 'recent') return;
+    const recent = (this.tree.get(RECENT_ROOT_KEY) ?? []).map(item => item.resourceUri);
+    if (this.isVisibleByRule(uri) && this.allUris.some(file => file.fsPath === uri.fsPath)) recent.push(uri);
+    this.roots = this.roots.filter(item => item !== this.recentRoot);
+    this.tree.delete(RECENT_ROOT_KEY);
+    this.recentRoot = null;
+    this.prependRecentRoot(recent);
+    if (this.pinnedRoot && this.recentRoot) {
+      this.roots.splice(0, 2, this.pinnedRoot, this.recentRoot);
+    }
+    this._onDidChangeTreeData.fire(null);
+  }
+
   private prependRecentRoot(uris: vscode.Uri[]): void {
+    if (!this.recentPaths.length) return;
     const uriByPath = new Map<string, vscode.Uri>();
     for (const uri of uris) {
       uriByPath.set(normalizeFsPath(uri.fsPath), uri);
@@ -1176,16 +1261,28 @@ function buildFolderSummaries(
     const workspaceFolder = workspaceFolders.find((folder) => isSameOrDescendant(uri.fsPath, folder.uri.fsPath));
     if (!workspaceFolder) continue;
 
+    // Record direct children during the existing ancestry walk. An expansion only visits its own entries.
     let current = path.dirname(uri.fsPath);
-    while (isSameOrDescendant(current, workspaceFolder.uri.fsPath)) {
+    let newChild: string | undefined;
+    let direct = true;
+    while (true) {
       const key = normalizeFsPath(current);
-      const summary = summaries.get(key) ?? { total: 0, recent: 0, stale: 0 };
-      summary.total += 1;
-      if (recent) summary.recent += 1;
-      if (stale) summary.stale += 1;
-      summaries.set(key, summary);
-      if (sameFsPath(current, workspaceFolder.uri.fsPath)) break;
-      current = path.dirname(current);
+      let summary = summaries.get(key);
+      const created = !summary;
+      if (!summary) {
+        summary = { total: 0, recent: 0, stale: 0, files: [], directories: [] };
+        summaries.set(key, summary);
+      }
+      if (direct) summary.files.push(uri);
+      if (newChild) summary.directories.push(newChild);
+      summary.total++;
+      if (recent) summary.recent++;
+      if (stale) summary.stale++;
+      const parent = path.dirname(current);
+      if (sameFsPath(current, workspaceFolder.uri.fsPath) || parent === current) break;
+      direct = false;
+      newChild = created ? current : undefined;
+      current = parent;
     }
   }
 
@@ -1214,7 +1311,7 @@ async function forEachWithConcurrency<T>(
 
 function isSameOrDescendant(candidatePath: string, rootPath: string): boolean {
   const relative = path.relative(rootPath, candidatePath);
-  return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
+  return relative === '' || (relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative));
 }
 
 function findWorkspaceFolderForPath(fsPath: string): vscode.WorkspaceFolder | null {
@@ -1355,8 +1452,8 @@ function isFileBrowserFilterMode(value: unknown): value is FileBrowserFilterMode
 
 function extractFirstH1(source: string): string | undefined {
   let inFence = false;
-  for (const rawLine of source.split(/\r?\n/)) {
-    const line = rawLine.trimEnd();
+  for (const matchLine of source.matchAll(/[^\r\n]+/g)) {
+    const line = matchLine[0].trimEnd();
     if (/^\s*(```|~~~)/.test(line)) {
       inFence = !inFence;
       continue;
@@ -1368,7 +1465,8 @@ function extractFirstH1(source: string): string | undefined {
 
     const title = match[1].replace(/\s+#+\s*$/, '').trim();
     if (!title) continue;
-    return title.length > 160 ? `${title.slice(0, 157)}...` : title;
+    // A substring retained in the index can otherwise keep the whole decoded file alive.
+    return Buffer.from(title.length > 160 ? title.slice(0, 157) + '...' : title).toString('utf8');
   }
   return undefined;
 }

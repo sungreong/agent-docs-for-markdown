@@ -1,0 +1,725 @@
+{
+  "generatedAt": "2026-10-31T09:13:34.488Z",
+  "bodySha256": "3fdddc32e245101732f1ee02c666e04cc14a4c9bd1c34b394eca7da6e7762d0e",
+  "bodySource": "docs/samples/adaptive-styles/shared-body.md",
+  "profiles": [
+    {
+      "id": "technical-reference",
+      "label": "Technical Reference",
+      "useWhen": "API, architecture, setup, operations, or dense implementation documentation",
+      "markdown": "generated/technical-reference.md",
+      "html": "generated/technical-reference.html",
+      "bodySha256": "3fdddc32e245101732f1ee02c666e04cc14a4c9bd1c34b394eca7da6e7762d0e",
+      "baseFrontmatter": {
+        "theme": "report",
+        "intent": "reference",
+        "appearance": "reader",
+        "appearanceBackground": "plain",
+        "appearanceFont": {
+          "ko": "noto-kr",
+          "en": "source-sans"
+        },
+        "appearanceRadius": "none",
+        "appearanceFrame": "lines",
+        "viewerChrome": "minimal",
+        "toc": true,
+        "tocDepth": 3,
+        "tocStyle": "flat"
+      },
+      "frontmatter": {
+        "styleProfile": "technical-reference",
+        "theme": "report",
+        "intent": "reference",
+        "appearance": "reader",
+        "appearanceBackground": "plain",
+        "appearanceFont": "noto-kr",
+        "appearanceRadius": "none",
+        "appearanceFrame": "lines",
+        "viewerChrome": "minimal",
+        "toc": true,
+        "tocDepth": 3,
+        "tocStyle": "flat"
+      },
+      "analysis": {
+        "headingCount": 18,
+        "maxHeadingDepth": 3,
+        "longParagraphs": 1,
+        "paragraphCount": 9,
+        "codeBlocks": 2,
+        "tableRows": 6,
+        "denseOutline": true,
+        "sustainedReading": false,
+        "mixedEvidence": true
+      },
+      "adaptations": [],
+      "signature": {
+        "id": "blueprint",
+        "label": "Blueprint map",
+        "cue": "Precise rules, architecture, and implementation evidence",
+        "recommendedClasses": [
+          "safe-zone",
+          "evidence-ledger"
+        ]
+      }
+    },
+    {
+      "id": "code-review",
+      "label": "Code Review",
+      "useWhen": "Change review, defects, severity, risk, and remediation",
+      "markdown": "generated/code-review.md",
+      "html": "generated/code-review.html",
+      "bodySha256": "3fdddc32e245101732f1ee02c666e04cc14a4c9bd1c34b394eca7da6e7762d0e",
+      "baseFrontmatter": {
+        "theme": "charcoal",
+        "intent": "reference",
+        "appearance": "clean",
+        "appearanceBackground": "cloud",
+        "appearanceFont": {
+          "ko": "noto-kr",
+          "en": "segoe"
+        },
+        "appearanceRadius": "none",
+        "appearanceFrame": "lines",
+        "viewerChrome": "minimal",
+        "toc": true,
+        "tocDepth": 3,
+        "tocStyle": "flat"
+      },
+      "frontmatter": {
+        "styleProfile": "code-review",
+        "theme": "charcoal",
+        "intent": "reference",
+        "appearance": "clean",
+        "appearanceBackground": "cloud",
+        "appearanceFont": "noto-kr",
+        "appearanceRadius": "none",
+        "appearanceFrame": "lines",
+        "viewerChrome": "minimal",
+        "toc": true,
+        "tocDepth": 3,
+        "tocStyle": "flat"
+      },
+      "analysis": {
+        "headingCount": 18,
+        "maxHeadingDepth": 3,
+        "longParagraphs": 1,
+        "paragraphCount": 9,
+        "codeBlocks": 2,
+        "tableRows": 6,
+        "denseOutline": true,
+        "sustainedReading": false,
+        "mixedEvidence": true
+      },
+      "adaptations": [],
+      "signature": {
+        "id": "risk-ledger",
+        "label": "Risk ledger",
+        "cue": "Verdict, severity, evidence, and required remediation",
+        "recommendedClasses": [
+          "priority-strip",
+          "evidence-ledger"
+        ]
+      }
+    },
+    {
+      "id": "research-review",
+      "label": "Research Review",
+      "useWhen": "Literature review, source comparison, benchmark interpretation, or evidence synthesis",
+      "markdown": "generated/research-review.md",
+      "html": "generated/research-review.html",
+      "bodySha256": "3fdddc32e245101732f1ee02c666e04cc14a4c9bd1c34b394eca7da6e7762d0e",
+      "baseFrontmatter": {
+        "theme": "paper",
+        "intent": "report",
+        "appearance": "reader",
+        "appearanceBackground": "ivory",
+        "appearanceFont": {
+          "ko": "noto-kr",
+          "en": "georgia"
+        },
+        "appearanceRadius": "soft",
+        "appearanceFrame": "none",
+        "viewerChrome": "minimal",
+        "toc": true,
+        "tocDepth": 3,
+        "tocStyle": "flat"
+      },
+      "frontmatter": {
+        "styleProfile": "research-review",
+        "theme": "paper",
+        "intent": "report",
+        "appearance": "reader",
+        "appearanceBackground": "ivory",
+        "appearanceFont": "noto-kr",
+        "appearanceRadius": "soft",
+        "appearanceFrame": "none",
+        "viewerChrome": "minimal",
+        "toc": true,
+        "tocDepth": 3,
+        "tocStyle": "flat"
+      },
+      "analysis": {
+        "headingCount": 18,
+        "maxHeadingDepth": 3,
+        "longParagraphs": 1,
+        "paragraphCount": 9,
+        "codeBlocks": 2,
+        "tableRows": 6,
+        "denseOutline": true,
+        "sustainedReading": false,
+        "mixedEvidence": true
+      },
+      "adaptations": [],
+      "signature": {
+        "id": "evidence-map",
+        "label": "Evidence map",
+        "cue": "Source strength, synthesis, and uncertainty",
+        "recommendedClasses": [
+          "evidence-ledger",
+          "compare"
+        ]
+      }
+    },
+    {
+      "id": "product-review",
+      "label": "Product Review",
+      "useWhen": "Product, service, or tool evaluation with criteria and recommendation",
+      "markdown": "generated/product-review.md",
+      "html": "generated/product-review.html",
+      "bodySha256": "3fdddc32e245101732f1ee02c666e04cc14a4c9bd1c34b394eca7da6e7762d0e",
+      "baseFrontmatter": {
+        "theme": "editorial",
+        "intent": "report",
+        "appearance": "reader",
+        "appearanceBackground": "ivory",
+        "appearanceFont": {
+          "ko": "noto-kr",
+          "en": "palatino"
+        },
+        "appearanceRadius": "soft",
+        "appearanceFrame": "none",
+        "viewerChrome": "minimal",
+        "toc": true,
+        "tocDepth": 3,
+        "tocStyle": "flat"
+      },
+      "frontmatter": {
+        "styleProfile": "product-review",
+        "theme": "editorial",
+        "intent": "report",
+        "appearance": "reader",
+        "appearanceBackground": "ivory",
+        "appearanceFont": "noto-kr",
+        "appearanceRadius": "soft",
+        "appearanceFrame": "none",
+        "viewerChrome": "minimal",
+        "toc": true,
+        "tocDepth": 3,
+        "tocStyle": "flat"
+      },
+      "analysis": {
+        "headingCount": 18,
+        "maxHeadingDepth": 3,
+        "longParagraphs": 1,
+        "paragraphCount": 9,
+        "codeBlocks": 2,
+        "tableRows": 6,
+        "denseOutline": true,
+        "sustainedReading": false,
+        "mixedEvidence": true
+      },
+      "adaptations": [],
+      "signature": {
+        "id": "tradeoff-lens",
+        "label": "Tradeoff lens",
+        "cue": "Criteria, alternatives, strengths, and recommendation",
+        "recommendedClasses": [
+          "compare",
+          "feature-grid"
+        ]
+      }
+    },
+    {
+      "id": "executive-report",
+      "label": "Executive Report",
+      "useWhen": "Leadership summary, business decision, status, or strategic recommendation",
+      "markdown": "generated/executive-report.md",
+      "html": "generated/executive-report.html",
+      "bodySha256": "3fdddc32e245101732f1ee02c666e04cc14a4c9bd1c34b394eca7da6e7762d0e",
+      "baseFrontmatter": {
+        "theme": "executive",
+        "intent": "report",
+        "appearance": "clean",
+        "appearanceBackground": "plain",
+        "appearanceFont": {
+          "ko": "noto-kr",
+          "en": "aptos"
+        },
+        "appearanceRadius": "soft",
+        "appearanceFrame": "lines",
+        "viewerChrome": "minimal",
+        "toc": true,
+        "tocDepth": 2,
+        "tocStyle": "flat"
+      },
+      "frontmatter": {
+        "styleProfile": "executive-report",
+        "theme": "executive",
+        "intent": "report",
+        "appearance": "clean",
+        "appearanceBackground": "plain",
+        "appearanceFont": "noto-kr",
+        "appearanceRadius": "soft",
+        "appearanceFrame": "lines",
+        "viewerChrome": "minimal",
+        "toc": true,
+        "tocDepth": 3,
+        "tocStyle": "flat"
+      },
+      "analysis": {
+        "headingCount": 18,
+        "maxHeadingDepth": 3,
+        "longParagraphs": 1,
+        "paragraphCount": 9,
+        "codeBlocks": 2,
+        "tableRows": 6,
+        "denseOutline": true,
+        "sustainedReading": false,
+        "mixedEvidence": true
+      },
+      "adaptations": [
+        "Raised tocDepth to 3 so the dense outline remains navigable."
+      ],
+      "signature": {
+        "id": "decision-first",
+        "label": "Decision first",
+        "cue": "Decision, impact, options, owner, and next action",
+        "recommendedClasses": [
+          "priority-strip",
+          "stats"
+        ]
+      }
+    },
+    {
+      "id": "data-analysis",
+      "label": "Data Analysis",
+      "useWhen": "Quantitative findings, metrics, charts, tables, and methodology",
+      "markdown": "generated/data-analysis.md",
+      "html": "generated/data-analysis.html",
+      "bodySha256": "3fdddc32e245101732f1ee02c666e04cc14a4c9bd1c34b394eca7da6e7762d0e",
+      "baseFrontmatter": {
+        "theme": "ocean",
+        "intent": "report",
+        "appearance": "clean",
+        "appearanceBackground": "plain",
+        "appearanceFont": {
+          "ko": "noto-kr",
+          "en": "source-sans"
+        },
+        "appearanceRadius": "soft",
+        "appearanceFrame": "lines",
+        "viewerChrome": "minimal",
+        "toc": true,
+        "tocDepth": 3,
+        "tocStyle": "flat"
+      },
+      "frontmatter": {
+        "styleProfile": "data-analysis",
+        "theme": "ocean",
+        "intent": "report",
+        "appearance": "clean",
+        "appearanceBackground": "plain",
+        "appearanceFont": "noto-kr",
+        "appearanceRadius": "soft",
+        "appearanceFrame": "lines",
+        "viewerChrome": "minimal",
+        "toc": true,
+        "tocDepth": 3,
+        "tocStyle": "flat"
+      },
+      "analysis": {
+        "headingCount": 18,
+        "maxHeadingDepth": 3,
+        "longParagraphs": 1,
+        "paragraphCount": 9,
+        "codeBlocks": 2,
+        "tableRows": 6,
+        "denseOutline": true,
+        "sustainedReading": false,
+        "mixedEvidence": true
+      },
+      "adaptations": [],
+      "signature": {
+        "id": "metric-grid",
+        "label": "Metric grid",
+        "cue": "Quantitative findings, method, and limitations",
+        "recommendedClasses": [
+          "stats",
+          "evidence-ledger"
+        ]
+      }
+    },
+    {
+      "id": "tutorial",
+      "label": "Tutorial",
+      "useWhen": "Step-by-step learning, onboarding, workshop, or runnable guide",
+      "markdown": "generated/tutorial.md",
+      "html": "generated/tutorial.html",
+      "bodySha256": "3fdddc32e245101732f1ee02c666e04cc14a4c9bd1c34b394eca7da6e7762d0e",
+      "baseFrontmatter": {
+        "theme": "workshop",
+        "intent": "narrative",
+        "appearance": "reader",
+        "appearanceBackground": "frost",
+        "appearanceFont": {
+          "ko": "noto-kr",
+          "en": "source-sans"
+        },
+        "appearanceRadius": "soft",
+        "appearanceFrame": "none",
+        "viewerChrome": "minimal",
+        "toc": true,
+        "tocDepth": 3,
+        "tocStyle": "flat"
+      },
+      "frontmatter": {
+        "styleProfile": "tutorial",
+        "theme": "workshop",
+        "intent": "narrative",
+        "appearance": "reader",
+        "appearanceBackground": "frost",
+        "appearanceFont": "noto-kr",
+        "appearanceRadius": "soft",
+        "appearanceFrame": "none",
+        "viewerChrome": "minimal",
+        "toc": true,
+        "tocDepth": 3,
+        "tocStyle": "flat"
+      },
+      "analysis": {
+        "headingCount": 18,
+        "maxHeadingDepth": 3,
+        "longParagraphs": 1,
+        "paragraphCount": 9,
+        "codeBlocks": 2,
+        "tableRows": 6,
+        "denseOutline": true,
+        "sustainedReading": false,
+        "mixedEvidence": true
+      },
+      "adaptations": [],
+      "signature": {
+        "id": "guided-steps",
+        "label": "Guided steps",
+        "cue": "Milestones, runnable examples, checks, and recovery",
+        "recommendedClasses": [
+          "timeline",
+          "safe-zone"
+        ]
+      }
+    },
+    {
+      "id": "editorial-blog",
+      "label": "Editorial Blog",
+      "useWhen": "Narrative article, essay, case study, or long-form technical blog",
+      "markdown": "generated/editorial-blog.md",
+      "html": "generated/editorial-blog.html",
+      "bodySha256": "3fdddc32e245101732f1ee02c666e04cc14a4c9bd1c34b394eca7da6e7762d0e",
+      "baseFrontmatter": {
+        "theme": "paper",
+        "intent": "narrative",
+        "appearance": "reader",
+        "appearanceBackground": "linen",
+        "appearanceFont": {
+          "ko": "noto-kr",
+          "en": "georgia"
+        },
+        "appearanceRadius": "soft",
+        "appearanceFrame": "none",
+        "viewerChrome": "hidden",
+        "toc": true,
+        "tocDepth": 3,
+        "tocStyle": "flat"
+      },
+      "frontmatter": {
+        "styleProfile": "editorial-blog",
+        "theme": "paper",
+        "intent": "narrative",
+        "appearance": "reader",
+        "appearanceBackground": "linen",
+        "appearanceFont": "noto-kr",
+        "appearanceRadius": "soft",
+        "appearanceFrame": "none",
+        "viewerChrome": "hidden",
+        "toc": true,
+        "tocDepth": 3,
+        "tocStyle": "flat"
+      },
+      "analysis": {
+        "headingCount": 18,
+        "maxHeadingDepth": 3,
+        "longParagraphs": 1,
+        "paragraphCount": 9,
+        "codeBlocks": 2,
+        "tableRows": 6,
+        "denseOutline": true,
+        "sustainedReading": false,
+        "mixedEvidence": true
+      },
+      "adaptations": [],
+      "signature": {
+        "id": "reading-arc",
+        "label": "Reading arc",
+        "cue": "Opening tension, narrative flow, and practical takeaway",
+        "recommendedClasses": [
+          "briefing-lead",
+          "safe-zone"
+        ]
+      }
+    },
+    {
+      "id": "incident-postmortem",
+      "label": "Incident Postmortem",
+      "useWhen": "Incident timeline, impact, root cause, contributing factors, and actions",
+      "markdown": "generated/incident-postmortem.md",
+      "html": "generated/incident-postmortem.html",
+      "bodySha256": "3fdddc32e245101732f1ee02c666e04cc14a4c9bd1c34b394eca7da6e7762d0e",
+      "baseFrontmatter": {
+        "theme": "charcoal",
+        "intent": "reference",
+        "appearance": "clean",
+        "appearanceBackground": "cloud",
+        "appearanceFont": {
+          "ko": "noto-kr",
+          "en": "source-sans"
+        },
+        "appearanceRadius": "none",
+        "appearanceFrame": "lines",
+        "viewerChrome": "minimal",
+        "toc": true,
+        "tocDepth": 3,
+        "tocStyle": "flat"
+      },
+      "frontmatter": {
+        "styleProfile": "incident-postmortem",
+        "theme": "charcoal",
+        "intent": "reference",
+        "appearance": "clean",
+        "appearanceBackground": "cloud",
+        "appearanceFont": "noto-kr",
+        "appearanceRadius": "none",
+        "appearanceFrame": "lines",
+        "viewerChrome": "minimal",
+        "toc": true,
+        "tocDepth": 3,
+        "tocStyle": "flat"
+      },
+      "analysis": {
+        "headingCount": 18,
+        "maxHeadingDepth": 3,
+        "longParagraphs": 1,
+        "paragraphCount": 9,
+        "codeBlocks": 2,
+        "tableRows": 6,
+        "denseOutline": true,
+        "sustainedReading": false,
+        "mixedEvidence": true
+      },
+      "adaptations": [],
+      "signature": {
+        "id": "incident-rail",
+        "label": "Incident rail",
+        "cue": "Impact, timeline, root cause, and corrective action",
+        "recommendedClasses": [
+          "timeline",
+          "priority-strip"
+        ]
+      }
+    },
+    {
+      "id": "decision-record",
+      "label": "Decision Record",
+      "useWhen": "ADR, RFC decision, alternatives, consequences, and status",
+      "markdown": "generated/decision-record.md",
+      "html": "generated/decision-record.html",
+      "bodySha256": "3fdddc32e245101732f1ee02c666e04cc14a4c9bd1c34b394eca7da6e7762d0e",
+      "baseFrontmatter": {
+        "theme": "mono",
+        "intent": "reference",
+        "appearance": "flat",
+        "appearanceBackground": "plain",
+        "appearanceFont": {
+          "ko": "noto-kr",
+          "en": "segoe"
+        },
+        "appearanceRadius": "none",
+        "appearanceFrame": "lines",
+        "viewerChrome": "minimal",
+        "toc": true,
+        "tocDepth": 2,
+        "tocStyle": "flat"
+      },
+      "frontmatter": {
+        "styleProfile": "decision-record",
+        "theme": "mono",
+        "intent": "reference",
+        "appearance": "flat",
+        "appearanceBackground": "plain",
+        "appearanceFont": "noto-kr",
+        "appearanceRadius": "none",
+        "appearanceFrame": "lines",
+        "viewerChrome": "minimal",
+        "toc": true,
+        "tocDepth": 3,
+        "tocStyle": "flat"
+      },
+      "analysis": {
+        "headingCount": 18,
+        "maxHeadingDepth": 3,
+        "longParagraphs": 1,
+        "paragraphCount": 9,
+        "codeBlocks": 2,
+        "tableRows": 6,
+        "denseOutline": true,
+        "sustainedReading": false,
+        "mixedEvidence": true
+      },
+      "adaptations": [
+        "Raised tocDepth to 3 so the dense outline remains navigable."
+      ],
+      "signature": {
+        "id": "decision-frame",
+        "label": "Decision frame",
+        "cue": "Status, decision, alternatives, and consequences",
+        "recommendedClasses": [
+          "compare",
+          "priority-strip"
+        ]
+      }
+    },
+    {
+      "id": "proposal-pitch",
+      "label": "Proposal Pitch",
+      "useWhen": "Persuasive proposal with problem, solution, proof, plan, and next action",
+      "markdown": "generated/proposal-pitch.md",
+      "html": "generated/proposal-pitch.html",
+      "bodySha256": "3fdddc32e245101732f1ee02c666e04cc14a4c9bd1c34b394eca7da6e7762d0e",
+      "baseFrontmatter": {
+        "theme": "conference",
+        "intent": "pitch",
+        "appearance": "clean",
+        "appearanceBackground": "plain",
+        "appearanceFont": {
+          "ko": "noto-kr",
+          "en": "montserrat"
+        },
+        "appearanceRadius": "soft",
+        "appearanceFrame": "none",
+        "viewerChrome": "minimal",
+        "toc": false,
+        "tocDepth": 2,
+        "tocStyle": "flat"
+      },
+      "frontmatter": {
+        "styleProfile": "proposal-pitch",
+        "theme": "conference",
+        "intent": "pitch",
+        "appearance": "clean",
+        "appearanceBackground": "plain",
+        "appearanceFont": "noto-kr",
+        "appearanceRadius": "soft",
+        "appearanceFrame": "none",
+        "viewerChrome": "minimal",
+        "toc": true,
+        "tocDepth": 3,
+        "tocStyle": "flat"
+      },
+      "analysis": {
+        "headingCount": 18,
+        "maxHeadingDepth": 3,
+        "longParagraphs": 1,
+        "paragraphCount": 9,
+        "codeBlocks": 2,
+        "tableRows": 6,
+        "denseOutline": true,
+        "sustainedReading": false,
+        "mixedEvidence": true
+      },
+      "adaptations": [
+        "Enabled the table of contents because the document has more than 12 headings.",
+        "Raised tocDepth to 3 so the dense outline remains navigable."
+      ],
+      "signature": {
+        "id": "persuasion-arc",
+        "label": "Persuasion arc",
+        "cue": "Problem, proof, solution, plan, and explicit ask",
+        "recommendedClasses": [
+          "problem-statement",
+          "big-number-hero"
+        ]
+      }
+    },
+    {
+      "id": "meeting-brief",
+      "label": "Meeting Brief",
+      "useWhen": "Agenda, decisions, owners, follow-ups, and compact meeting context",
+      "markdown": "generated/meeting-brief.md",
+      "html": "generated/meeting-brief.html",
+      "bodySha256": "3fdddc32e245101732f1ee02c666e04cc14a4c9bd1c34b394eca7da6e7762d0e",
+      "baseFrontmatter": {
+        "theme": "report",
+        "intent": "report",
+        "appearance": "clean",
+        "appearanceBackground": "plain",
+        "appearanceFont": {
+          "ko": "noto-kr",
+          "en": "aptos"
+        },
+        "appearanceRadius": "soft",
+        "appearanceFrame": "lines",
+        "viewerChrome": "minimal",
+        "toc": false,
+        "tocDepth": 2,
+        "tocStyle": "flat"
+      },
+      "frontmatter": {
+        "styleProfile": "meeting-brief",
+        "theme": "report",
+        "intent": "report",
+        "appearance": "clean",
+        "appearanceBackground": "plain",
+        "appearanceFont": "noto-kr",
+        "appearanceRadius": "soft",
+        "appearanceFrame": "lines",
+        "viewerChrome": "minimal",
+        "toc": true,
+        "tocDepth": 3,
+        "tocStyle": "flat"
+      },
+      "analysis": {
+        "headingCount": 18,
+        "maxHeadingDepth": 3,
+        "longParagraphs": 1,
+        "paragraphCount": 9,
+        "codeBlocks": 2,
+        "tableRows": 6,
+        "denseOutline": true,
+        "sustainedReading": false,
+        "mixedEvidence": true
+      },
+      "adaptations": [
+        "Enabled the table of contents because the document has more than 12 headings.",
+        "Raised tocDepth to 3 so the dense outline remains navigable."
+      ],
+      "signature": {
+        "id": "action-board",
+        "label": "Action board",
+        "cue": "Agenda, decisions, owners, due dates, and open questions",
+        "recommendedClasses": [
+          "priority-strip",
+          "evidence-ledger"
+        ]
+      }
+    }
+  ]
+}

@@ -12,7 +12,7 @@ const repoRoot = path.resolve(path.dirname(__filename), '..');
 const inputPath = path.join(
   repoRoot,
   'ai_skills',
-  'claude',
+  'shared',
   'skills',
   'document-production-advisor',
   'examples',

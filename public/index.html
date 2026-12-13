@@ -11,71 +11,89 @@
     <div class="app-shell">
       <header class="topbar">
         <div class="brand-block">
-          <div class="brand-mark">M</div>
-          <div>
-            <h1>Agent Docs for Markdown</h1>
-            <p>왼쪽은 패턴 가이드, 가운데는 마크다운 편집기, 오른쪽은 실시간 HTML 렌더입니다.</p>
-          </div>
+          <span class="brand-mark" aria-hidden="true">M</span>
+          <h1>Agent Docs <span>for Markdown</span></h1>
         </div>
         <div class="topbar-actions">
-          <label class="topbar-select-label">
-            <span>테마 미리보기</span>
-            <select id="themeSelect"></select>
-          </label>
-          <label class="topbar-select-label">
-            <span>DESIGN.md</span>
-            <select id="designSelect"></select>
-          </label>
+          <button id="openMdBtn" type="button">MD 열기</button>
+          <button id="saveMdBtn" type="button">MD 저장</button>
           <details class="appearance-controls">
-            <summary>Style</summary>
+            <summary>스타일</summary>
             <div class="appearance-control-grid">
               <label>
-                <span>Preset</span>
+                <span>테마</span>
+                <select id="themeSelect"></select>
+              </label>
+              <label>
+                <span>DESIGN.md</span>
+                <select id="designSelect"></select>
+              </label>
+              <label>
+                <span>프리셋</span>
                 <select id="appearanceSelect"></select>
               </label>
               <label>
-                <span>Background</span>
+                <span>배경</span>
                 <select id="appearanceBackgroundSelect"></select>
               </label>
               <label>
-                <span>Font</span>
+                <span>글꼴</span>
                 <select id="appearanceFontSelect"></select>
               </label>
               <label>
-                <span>Corners</span>
+                <span>모서리</span>
                 <select id="appearanceRadiusSelect"></select>
               </label>
               <label>
-                <span>Frame</span>
+                <span>프레임</span>
                 <select id="appearanceFrameSelect"></select>
               </label>
               <label>
-                <span>Chrome</span>
+                <span>뷰어 메뉴</span>
                 <select id="viewerChromeSelect"></select>
               </label>
             </div>
           </details>
-          <button id="loadSampleBtn" type="button">샘플</button>
-          <button id="openMdBtn" type="button">MD 열기</button>
-          <button id="saveMdBtn" type="button">MD 저장</button>
-          <button id="saveHtmlBtn" type="button">HTML 저장</button>
-          <button id="sourceGraphBtn" type="button">Source Graph</button>
-          <a href="/template-builder.html" id="openBuilderBtn" class="topbar-action-link"><button type="button">Template Builder</button></a>
+          <button id="sourceGraphBtn" type="button" aria-haspopup="dialog">출처 그래프</button>
+          <a href="/template-builder.html" id="openBuilderBtn" class="topbar-action-link">템플릿 빌더</a>
+          <div class="export-group">
+            <label class="topbar-export-target">
+              <span class="visually-hidden">HTML 내보내기 대상</span>
+              <select id="exportTargetSelect" aria-label="HTML 내보내기 대상">
+                <option value="standalone" selected>HTML 파일 공유</option>
+                <option value="blog-embed">블로그에 붙여넣기</option>
+                <option value="fragment">본문 조각</option>
+              </select>
+            </label>
+            <button id="saveHtmlBtn" type="button">HTML 저장</button>
+          </div>
           <input type="file" id="openMdInput" accept=".md,.markdown,text/markdown" hidden />
         </div>
       </header>
 
-      <main class="workspace">
+      <nav class="pane-switcher" aria-label="작업 영역">
+        <button type="button" data-pane="editor" aria-pressed="true">편집</button>
+        <button type="button" data-pane="preview" aria-pressed="false">미리보기</button>
+        <button type="button" data-pane="sidebar" aria-pressed="false">가이드 · 목차</button>
+      </nav>
+      <main class="workspace" data-pane="editor">
         <aside class="pane pane-sidebar">
           <div class="pane-head">
             <div>
               <strong>패턴 가이드</strong>
-              <span id="statusText">초기화 중</span>
+              <span id="editorModePill">로딩</span>
             </div>
-            <span class="pill" id="editorModePill">로딩</span>
+            <button type="button" id="loadSampleBtn">샘플 열기</button>
           </div>
 
           <div class="sidebar-scroll">
+            <section class="sidebar-section outline-section">
+              <div class="section-row">
+                <h2>문서 아웃라인</h2>
+                <button id="refreshOutlineBtn" class="ghost-button" type="button">새로고침</button>
+              </div>
+              <div id="outlineList" class="outline-list"></div>
+            </section>
             <section class="sidebar-section">
               <h2>지원하는 방식</h2>
               <ul class="guide-bullets">
@@ -99,21 +117,13 @@
               </div>
               <div id="patternGuide" class="pattern-guide"></div>
             </section>
-
-            <section class="sidebar-section outline-section">
-              <div class="section-row">
-                <h2>문서 아웃라인</h2>
-                <button id="refreshOutlineBtn" class="ghost-button" type="button">새로고침</button>
-              </div>
-              <div id="outlineList" class="outline-list"></div>
-            </section>
           </div>
         </aside>
 
         <section class="pane pane-editor">
           <div class="pane-head">
             <div>
-              <strong>Markdown Editor</strong>
+              <strong>Markdown</strong>
               <span id="editorMeta">문서 분석 중</span>
             </div>
             <div class="pane-tools">
@@ -126,9 +136,11 @@
           </div>
 
           <div id="editorRoot" class="editor-root"></div>
-          <textarea id="editorFallback" class="editor-fallback" hidden spellcheck="false"></textarea>
+          <textarea id="editorFallback" aria-label="Markdown 편집기" class="editor-fallback" hidden spellcheck="false"></textarea>
 
           <div class="editor-footer">
+            <span id="statusText" role="status">초기화 중</span>
+            <span id="storageWarning" role="alert" hidden>자동 저장 실패 · MD로 저장하세요</span>
             <span id="cursorMeta">Ln 1, Col 1</span>
             <span id="documentMeta">Words 0 · Chars 0</span>
           </div>
@@ -137,45 +149,45 @@
         <section class="pane pane-preview">
           <div class="pane-head">
             <div>
-              <strong>Live Preview</strong>
-              <span>왼쪽 편집 내용이 오른쪽 HTML로 즉시 반영됩니다</span>
+              <strong>미리보기</strong>
+              <span>편집 내용이 자동으로 반영됩니다</span>
             </div>
-            <div class="segmented" id="previewModeButtons">
-              <button type="button" data-preview-mode="rendered" class="is-active">Rendered</button>
-              <button type="button" data-preview-mode="slides">Slides</button>
+            <div class="segmented" id="previewModeButtons" role="group" aria-label="미리보기 형식">
+              <button type="button" data-preview-mode="rendered" class="is-active">문서</button>
+              <button type="button" data-preview-mode="slides">슬라이드</button>
               <button type="button" data-preview-mode="html">HTML</button>
             </div>
             <div class="slide-controls" id="slideControls" hidden>
-              <button id="prevSlideBtn" type="button">Prev</button>
-              <span id="slideMeta">1 / 1</span>
-              <button id="nextSlideBtn" type="button">Next</button>
+              <button id="prevSlideBtn" type="button">이전</button>
+              <span id="slideMeta" aria-live="polite">1 / 1</span>
+              <button id="nextSlideBtn" type="button">다음</button>
             </div>
           </div>
           <div id="previewRoot" class="preview-root"></div>
           <pre id="previewSource" class="preview-source" hidden></pre>
-          <aside id="qualityPanel" class="quality-panel" aria-label="Document quality checks"></aside>
+          <aside id="qualityPanel" class="quality-panel" aria-label="문서 품질 검사"></aside>
         </section>
       </main>
 
-      <section id="sourceGraphOverlay" class="source-graph-overlay" hidden aria-label="Source graph">
+      <dialog id="sourceGraphOverlay" class="source-graph-overlay" aria-label="출처 그래프">
         <div class="source-graph-panel">
           <header class="source-graph-head">
             <div>
-              <strong>Source Graph</strong>
+              <strong>출처 그래프</strong>
               <span id="sourceGraphMeta">현재 문서의 링크와 출처 관계</span>
             </div>
             <div class="source-graph-actions">
-              <input id="sourceGraphSearch" type="search" placeholder="Search graph..." autocomplete="off" />
-              <button id="sourceGraphRefreshBtn" type="button">Update</button>
-              <button id="sourceGraphCloseBtn" type="button">Close</button>
+              <input id="sourceGraphSearch" type="search" aria-label="출처 검색" placeholder="문서 또는 링크 검색" autocomplete="off" />
+              <button id="sourceGraphRefreshBtn" type="button">새로고침</button>
+              <button id="sourceGraphCloseBtn" type="button">닫기</button>
             </div>
           </header>
           <div class="source-graph-body">
-            <svg id="sourceGraphSvg" class="source-graph-svg" role="img" aria-label="Document source graph"></svg>
+            <svg id="sourceGraphSvg" class="source-graph-svg" role="group" aria-label="문서와 링크 관계"></svg>
             <aside id="sourceGraphDetails" class="source-graph-details"></aside>
           </div>
         </div>
-      </section>
+      </dialog>
     </div>
 
     <script type="module" src="/app.js"></script>

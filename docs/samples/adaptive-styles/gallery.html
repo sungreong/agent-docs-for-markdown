@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>동일 Markdown — 12개 스타일 비교</title>
+  <style>
+    :root { color-scheme: light; font-family: "Segoe UI", "Noto Sans KR", sans-serif; background: #eef1f5; color: #172033; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 32px; }
+    main { max-width: 1680px; margin: 0 auto; }
+    h1 { margin: 0 0 8px; font-size: clamp(28px, 3vw, 44px); }
+    .intro { margin: 0 0 28px; color: #526071; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+    .preview-card { min-width: 0; overflow: hidden; background: white; border: 1px solid #d7dde5; border-radius: 14px; box-shadow: 0 8px 24px rgb(28 39 56 / 8%); }
+    .preview-card > header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 18px 8px; }
+    .preview-card strong { display: block; font-size: 18px; }
+    .preview-card code { color: #697789; font-size: 12px; }
+    .preview-card nav { display: flex; gap: 10px; font-size: 13px; }
+    .preview-card a { color: #2457bd; }
+    .preview-card > p { min-height: 38px; margin: 0; padding: 0 18px 14px; color: #5a6879; font-size: 14px; }
+    .preview-card .signature, .preview-card .adaptation { display: block; margin-top: 6px; font-size: 12px; }
+    .preview-card .signature { color: #3d526d; font-weight: 650; }
+    .preview-card .adaptation { color: #6c4ea0; }
+    iframe { display: block; width: 100%; height: 760px; border: 0; border-top: 1px solid #d7dde5; background: white; }
+    @media (max-width: 980px) { body { padding: 16px; } .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>동일 Markdown, 12개 스타일 프로필</h1>
+    <p class="intro">본문 SHA-256: <code>3fdddc32e245101732f1ee02c666e04cc14a4c9bd1c34b394eca7da6e7762d0e</code> · 차이는 frontmatter와 CSS뿐입니다.</p>
+    <section class="grid">
+  <article class="preview-card" data-profile="technical-reference">
+    <header>
+      <div><strong>Technical Reference</strong><code>technical-reference</code></div>
+      <nav><a href="generated/technical-reference.html" target="_blank">전체 화면</a><a href="generated/technical-reference.md" target="_blank">Markdown</a></nav>
+    </header>
+    <p>API, architecture, setup, operations, or dense implementation documentation<span class="signature">Blueprint map · Precise rules, architecture, and implementation evidence</span></p>
+    <iframe src="generated/technical-reference.html" title="Technical Reference 렌더링 미리보기" loading="lazy"></iframe>
+  </article>
+
+  <article class="preview-card" data-profile="code-review">
+    <header>
+      <div><strong>Code Review</strong><code>code-review</code></div>
+      <nav><a href="generated/code-review.html" target="_blank">전체 화면</a><a href="generated/code-review.md" target="_blank">Markdown</a></nav>
+    </header>
+    <p>Change review, defects, severity, risk, and remediation<span class="signature">Risk ledger · Verdict, severity, evidence, and required remediation</span></p>
+    <iframe src="generated/code-review.html" title="Code Review 렌더링 미리보기" loading="lazy"></iframe>
+  </article>
+
+  <article class="preview-card" data-profile="research-review">
+    <header>
+      <div><strong>Research Review</strong><code>research-review</code></div>
+      <nav><a href="generated/research-review.html" target="_blank">전체 화면</a><a href="generated/research-review.md" target="_blank">Markdown</a></nav>
+    </header>
+    <p>Literature review, source comparison, benchmark interpretation, or evidence synthesis<span class="signature">Evidence map · Source strength, synthesis, and uncertainty</span></p>
+    <iframe src="generated/research-review.html" title="Research Review 렌더링 미리보기" loading="lazy"></iframe>
+  </article>
+
+  <article class="preview-card" data-profile="product-review">
+    <header>
+      <div><strong>Product Review</strong><code>product-review</code></div>
+      <nav><a href="generated/product-review.html" target="_blank">전체 화면</a><a href="generated/product-review.md" target="_blank">Markdown</a></nav>
+    </header>
+    <p>Product, service, or tool evaluation with criteria and recommendation<span class="signature">Tradeoff lens · Criteria, alternatives, strengths, and recommendation</span></p>
+    <iframe src="generated/product-review.html" title="Product Review 렌더링 미리보기" loading="lazy"></iframe>
+  </article>
+
+  <article class="preview-card" data-profile="executive-report">
+    <header>
+      <div><strong>Executive Report</strong><code>executive-report</code></div>
+      <nav><a href="generated/executive-report.html" target="_blank">전체 화면</a><a href="generated/executive-report.md" target="_blank">Markdown</a></nav>
+    </header>
+    <p>Leadership summary, business decision, status, or strategic recommendation<span class="signature">Decision first · Decision, impact, options, owner, and next action</span><span class="adaptation">자동 보정: Raised tocDepth to 3 so the dense outline remains navigable.</span></p>
+    <iframe src="generated/executive-report.html" title="Executive Report 렌더링 미리보기" loading="lazy"></iframe>
+  </article>
+
+  <article class="preview-card" data-profile="data-analysis">
+    <header>
+      <div><strong>Data Analysis</strong><code>data-analysis</code></div>
+      <nav><a href="generated/data-analysis.html" target="_blank">전체 화면</a><a href="generated/data-analysis.md" target="_blank">Markdown</a></nav>
+    </header>
+    <p>Quantitative findings, metrics, charts, tables, and methodology<span class="signature">Metric grid · Quantitative findings, method, and limitations</span></p>
+    <iframe src="generated/data-analysis.html" title="Data Analysis 렌더링 미리보기" loading="lazy"></iframe>
+  </article>
+
+  <article class="preview-card" data-profile="tutorial">
+    <header>
+      <div><strong>Tutorial</strong><code>tutorial</code></div>
+      <nav><a href="generated/tutorial.html" target="_blank">전체 화면</a><a href="generated/tutorial.md" target="_blank">Markdown</a></nav>
+    </header>
+    <p>Step-by-step learning, onboarding, workshop, or runnable guide<span class="signature">Guided steps · Milestones, runnable examples, checks, and recovery</span></p>
+    <iframe src="generated/tutorial.html" title="Tutorial 렌더링 미리보기" loading="lazy"></iframe>
+  </article>
+
+  <article class="preview-card" data-profile="editorial-blog">
+    <header>
+      <div><strong>Editorial Blog</strong><code>editorial-blog</code></div>
+      <nav><a href="generated/editorial-blog.html" target="_blank">전체 화면</a><a href="generated/editorial-blog.md" target="_blank">Markdown</a></nav>
+    </header>
+    <p>Narrative article, essay, case study, or long-form technical blog<span class="signature">Reading arc · Opening tension, narrative flow, and practical takeaway</span></p>
+    <iframe src="generated/editorial-blog.html" title="Editorial Blog 렌더링 미리보기" loading="lazy"></iframe>
+  </article>
+
+  <article class="preview-card" data-profile="incident-postmortem">
+    <header>
+      <div><strong>Incident Postmortem</strong><code>incident-postmortem</code></div>
+      <nav><a href="generated/incident-postmortem.html" target="_blank">전체 화면</a><a href="generated/incident-postmortem.md" target="_blank">Markdown</a></nav>
+    </header>
+    <p>Incident timeline, impact, root cause, contributing factors, and actions<span class="signature">Incident rail · Impact, timeline, root cause, and corrective action</span></p>
+    <iframe src="generated/incident-postmortem.html" title="Incident Postmortem 렌더링 미리보기" loading="lazy"></iframe>
+  </article>
+
+  <article class="preview-card" data-profile="decision-record">
+    <header>
+      <div><strong>Decision Record</strong><code>decision-record</code></div>
+      <nav><a href="generated/decision-record.html" target="_blank">전체 화면</a><a href="generated/decision-record.md" target="_blank">Markdown</a></nav>
+    </header>
+    <p>ADR, RFC decision, alternatives, consequences, and status<span class="signature">Decision frame · Status, decision, alternatives, and consequences</span><span class="adaptation">자동 보정: Raised tocDepth to 3 so the dense outline remains navigable.</span></p>
+    <iframe src="generated/decision-record.html" title="Decision Record 렌더링 미리보기" loading="lazy"></iframe>
+  </article>
+
+  <article class="preview-card" data-profile="proposal-pitch">
+    <header>
+      <div><strong>Proposal Pitch</strong><code>proposal-pitch</code></div>
+      <nav><a href="generated/proposal-pitch.html" target="_blank">전체 화면</a><a href="generated/proposal-pitch.md" target="_blank">Markdown</a></nav>
+    </header>
+    <p>Persuasive proposal with problem, solution, proof, plan, and next action<span class="signature">Persuasion arc · Problem, proof, solution, plan, and explicit ask</span><span class="adaptation">자동 보정: Enabled the table of contents because the document has more than 12 headings. Raised tocDepth to 3 so the dense outline remains navigable.</span></p>
+    <iframe src="generated/proposal-pitch.html" title="Proposal Pitch 렌더링 미리보기" loading="lazy"></iframe>
+  </article>
+
+  <article class="preview-card" data-profile="meeting-brief">
+    <header>
+      <div><strong>Meeting Brief</strong><code>meeting-brief</code></div>
+      <nav><a href="generated/meeting-brief.html" target="_blank">전체 화면</a><a href="generated/meeting-brief.md" target="_blank">Markdown</a></nav>
+    </header>
+    <p>Agenda, decisions, owners, follow-ups, and compact meeting context<span class="signature">Action board · Agenda, decisions, owners, due dates, and open questions</span><span class="adaptation">자동 보정: Enabled the table of contents because the document has more than 12 headings. Raised tocDepth to 3 so the dense outline remains navigable.</span></p>
+    <iframe src="generated/meeting-brief.html" title="Meeting Brief 렌더링 미리보기" loading="lazy"></iframe>
+  </article>
+    </section>
+  </main>
+</body>
+</html>
